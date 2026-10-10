@@ -42,8 +42,12 @@
 | ens3 | 91.219.151.244 (основной) | 255.255.255.0 | 91.219.151.254 |
 | ens3 | 94.198.52.193 (доп.) | 255.255.255.128 | 94.198.52.254 |
 
-DNS (план): `metapromt.ru` (apex), `portal.metapromt.ru`, `langfuse.metapromt.ru` → 91.219.151.244
-(+ опц. `n8n.metapromt.ru`, test-алиасы). WordPress `*.test-blog.metapromt.com` остаётся на `.com`.
+DNS (план) — записи `A` → `91.219.151.244`:
+- prod: `portal.metapromt.ru`, `langfuse.metapromt.ru`, `n8n.metapromt.ru`
+- test: `portal.test.metapromt.ru`, `langfuse.test.metapromt.ru`, `n8n.test.metapromt.ru`
+
+**apex `metapromt.ru` пока НЕ трогаем** — там сейчас сайт (CS-Cart) на другом хостинге (отдельная будущая миграция).
+WordPress `*.test-blog.metapromt.com` остаётся на `.com`. TTL 300 на время миграции.
 
 ## 4. Программное обеспечение
 
@@ -53,6 +57,7 @@ DNS (план): `metapromt.ru` (apex), `portal.metapromt.ru`, `langfuse.metaprom
 - nginx, Docker, СУБД, PHP и т.п. — **не установлены** (стек ещё не развёрнут).
 - Развёртывание — по runbook: `servers/smartape-1/docs/full_bootstrap_runbook.md`
   (адаптирован из `metapromt.com`).
+- План контуров и портов (prod + test, изоляция портов): `servers/smartape-1/docs/contours_and_ports.md`.
 
 ## 5. Ограничения / риски
 
@@ -69,3 +74,4 @@ DNS (план): `metapromt.ru` (apex), `portal.metapromt.ru`, `langfuse.metaprom
 | 10.10.2026 ~15:10 | агент | root (пароль) | Настроен ключевой SSH-доступ: публичный ключ `plegkody2` добавлен в `/root/.ssh/authorized_keys`; создан пользователь `plegkody` (ключ в `/home/plegkody/.ssh/authorized_keys`, группа `sudo`, `/etc/sudoers.d/plegkody` NOPASSWD); парольная аутентификация оставлена включённой. Проверено: `ssh smartape-1` → `plegkody`, `sudo -n` работает; `ssh root@91.219.151.244` → `root`. |
 | 10.10.2026 ~15:15 | агент | plegkody | Инвентаризация: Ubuntu 26.04 LTS (kernel 7.0.0-22-generic), 12 vCPU / 62 GiB RAM / 500 GB (`/` занято 2.9 GB), swap нет; слушает только `sshd :22`. Приложения не установлены. |
 | 10.10.2026 ~15:20 | агент | локально (репо) | Создан глобальный навык `metapromt-smartape-1` (`~/.cursor/skills/metapromt-smartape-1/SKILL.md`). В проект перенесён и адаптирован runbook → `servers/smartape-1/docs/full_bootstrap_runbook.md`. Заведены локальные задачи (platform-tasks): bootstrap metapromt.ru, SSH-доступ, перенос runbook, DNS-записи. |
+| 10.10.2026 ~15:40 | агент | локально (репо) | Уточнение требований оператора: поднимаем **два контура** (prod и test) с порталом, Langfuse и n8n в каждом, с изоляцией портов. Добавлен план `servers/smartape-1/docs/contours_and_ports.md`. DNS-план расширен (prod + test + n8n); apex `metapromt.ru` не трогаем (там сайт CS-Cart на другом хостинге). Обновлены локальные задачи (родитель, DNS, новая подзадача n8n/test-контур). |
