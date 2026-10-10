@@ -24,17 +24,17 @@
 | # | Шаг | prod | test |
 |---|---|---|---|
 | 0 | Подключение к VM и диагностика | [x] 10.10.2026 | — |
-| 1 | Базовые пакеты ОС | [ ] | — |
-| 2 | Nginx + Certbot | [ ] | [ ] |
+| 1 | Базовые пакеты ОС | [x] 10.10.2026 | — |
+| 2 | Nginx + Certbot | [x] 10.10.2026 | [x] 10.10.2026 |
 | 3 | WordPress — исключён | — | — |
-| 4 | Docker Engine + Compose plugin | [ ] | — |
-| 5 | PostgreSQL + Apache AGE | [ ] | [ ] |
-| 6 | Langfuse (self-hosted) | [ ] | [ ] |
-| 7 | Репозитории (clone) | [ ] | — |
-| 8 | Backend (FastAPI) + UI + автодеплой | [ ] | [ ] |
-| 9 | Финальные проверки / Post-Deployment (§9–§10) | [ ] | [ ] |
-| — | n8n (**вне runbook**, отдельный шаг) | [ ] | [ ] |
-| — | Тестовый контур (по `contours_and_ports.md`) | — | [ ] |
+| 4 | Docker Engine + Compose plugin | [x] 10.10.2026 | — |
+| 5 | PostgreSQL + Apache AGE | [x] 10.10.2026 | [x] 10.10.2026 |
+| 6 | Langfuse (self-hosted) | [x] 10.10.2026 | [x] 10.10.2026 |
+| 7 | Репозитории (clone) | [x] 10.10.2026 | — |
+| 8 | Backend (FastAPI) + UI + автодеплой | [x] 10.10.2026 | [x] 10.10.2026 |
+| 9 | Финальные проверки / Post-Deployment (§9–§10) | [x] 10.10.2026 | [x] 10.10.2026 |
+| — | n8n (**вне runbook**, отдельный шаг) | [x] 10.10.2026 | [x] 10.10.2026 |
+| — | Тестовый контур (по `contours_and_ports.md`) | — | [x] 10.10.2026 |
 
 См. также план контуров и портов: `contours_and_ports.md`.
 
@@ -92,6 +92,7 @@ git --version
 curl --version | head -n 1
 openssl version
 ```
+>>>DONE 10.10.2026 (smartape-1): `apt update && upgrade` (46 пакетов, установлен kernel 7.0.0-38); установлены `curl ca-certificates gnupg git unzip rsync openssl`. Проверено: git 2.53.0, curl 8.18.0, openssl 3.5.5, rsync 3.4.1, unzip 6.00.
 
 ## 2) Nginx + Certbot (обязательно) — проверить/доустановить
 
@@ -118,6 +119,7 @@ sudo systemctl enable --now nginx
 sudo nginx -t
 systemctl status nginx --no-pager
 ```
+>>>DONE 10.10.2026 (smartape-1): установлены `nginx` 1.28.3 (Ubuntu) и `certbot` 4.0.0 + `python3-certbot-nginx` из apt. `systemctl enable --now nginx` — active; `nginx -t` — ok. Сертификаты выпускаются позже (после vhost'ов).
 
 ### 2.3 Конфиги Nginx (важное правило про `default`)
 
@@ -159,6 +161,7 @@ sudo usermod -aG docker "$USER"
 newgrp docker
 docker ps
 ```
+>>>DONE 10.10.2026 (smartape-1): Docker Engine 29.9.0 + Compose v5.6.0 + buildx 0.38.0 установлены из официального репо Docker (`resolute stable`); `docker.service` enabled+active; `plegkody` добавлен в группу `docker` (применится в новой сессии; сейчас работаем через `sudo docker`).
 
 ## 5) PostgreSQL + Apache AGE (graph) — проверить/поставить
 
@@ -219,7 +222,7 @@ docker exec -it metapromt-age sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 - “5) Подключение и проверка, что Postgres живой”
 - “6) Включение Apache AGE в базе (обязательно)”
 - “7) Быстрый smoke-test AGE”
->>>DONE
+>>>DONE 10.10.2026 (smartape-1, prod): развёрнут `/srv/metapromt/prod/postgres` (compose-проект `mp-prod`, контейнер `metapromt-age-prod`, сеть `mp-prod-net`, порт `127.0.0.1:5455`). Образ — кастомная сборка `metapromt/age-pgvector:local` поверх `apache/age:latest` (PostgreSQL 18.6) с добавленным `postgresql-18-pgvector` из PGDG. Включены расширения `age` 1.8.0 и `vector` 0.8.7; для БД `metapromt` выставлены `session_preload_libraries='age'` и `search_path = metapromt, ag_catalog, "$user", public`. Секрет `POSTGRES_PASSWORD` сгенерирован на сервере (`openssl rand -hex 24`), `.env` с правами 600. На хосте выставлен `vm.overcommit_memory=1` (Redis). Порт Postgres — только `127.0.0.1:5455`.
 
 Ключевые требования по безопасности из той инструкции:
 - порт Postgres публикуем **только на localhost** (например `127.0.0.1:5455->5432`);
@@ -676,6 +679,8 @@ Backend будет ожидать:
 - `LANGFUSE_SECRET_KEY`
 - `LANGFUSE_BASE_URL` (например `https://langfuse.metapromt.ru` или `http://127.0.0.1:3000`, в зависимости от схемы доступа)
 
+>>>DONE 10.10.2026 (smartape-1, prod): Langfuse v3 self-hosted развёрнут в `/srv/metapromt/prod/langfuse` (compose-проект `mp-prod-langfuse`). Порты только на `127.0.0.1`: web 3000, worker 3030, clickhouse 8123/9000, minio 9010 (S3 API) / 9020 (console), postgres 5432, redis 6379. Секреты сгенерированы на сервере, `.env` 600; S3-секреты == `MINIO_ROOT_PASSWORD` (`EVENT_SECRET_MATCH=yes`), bucket `langfuse` создан автоматически. Org/project/user и API-ключи (`pk-lf-...`/`sk-lf-...`) созданы через `LANGFUSE_INIT_*` (org/project `MetaPromt`, админ `admin@metapromt.ru`). Отличие от источника: образ `cgr.dev/chainguard/minio` теперь требует авторизации (403), `minio/minio` удалён из Docker Hub → используется `bitnamilegacy/minio:latest` (`MINIO_DEFAULT_BUCKETS=langfuse`, healthcheck через `curl .../minio/health/live`). Nginx-vhost `langfuse.metapromt.ru` → `127.0.0.1:3000`, TLS Let's Encrypt выпущен (ECDSA, до 08.01.2027), http→https 301. Внешняя проверка: `https://langfuse.metapromt.ru/api/public/health` → 200.
+
 ## 7) Клонирование ваших репозиториев на VM
 
 Для metapromt_platform (текущий репозиторий):
@@ -781,7 +786,7 @@ Hi plegkody! You've successfully authenticated, but GitHub does not provide shel
 cd /srv/metapromt/repos
 git clone git@github.com:plegkody/metapromt_platform.git
 ```
->>>DONE
+>>>DONE 10.10.2026 (smartape-1, prod): репозиторий склонирован в `/srv/metapromt/repos/metapromt_platform` (57 MB, ветка `main`). **Важно:** актуальный remote — `git@github.com:plegkody/platform.git` (не `metapromt_platform`, такое имя даёт `Repository not found`); клонируем в каталог `metapromt_platform` для совместимости с путями runbook. Доступ по SSH — через проброшенный ssh-agent (`~/.ssh/agent`, ключ plegkody2), `ssh -T git@github.com` → `Hi plegkody!`.
 
 Если вы предпочитаете SSH (рекомендуется для приватных репо) — настройте ключи в `~/.ssh/` и клонируйте через `git@github.com:...`.
 
@@ -1246,6 +1251,15 @@ server {
 
 Дальше — включение site, `nginx -t`, `systemctl reload nginx`, и выпуск сертификата — как в шагах выше.
 
+>>>DONE 10.10.2026 (smartape-1, prod): backend (FastAPI) + UI + автодеплой развёрнуты.
+- **Python**: на Ubuntu 26.04 системный Python 3.14.4; venv создан `python3 -m venv` в `/srv/metapromt/repos/metapromt_platform/.venv`; `pip install -r be/requirements.txt` прошёл (psycopg2-binary и PyYAML собрались из исходников под cp314). Дополнительно установлен `psycopg[binary]` 3.3.6 (не в requirements): SQLAlchemy 2.1 по умолчанию использует драйвер psycopg (v3), и без него `alembic` падал с `ModuleNotFoundError: No module named 'psycopg'`. **Рекомендация: добавить `psycopg[binary]` в `be/requirements.txt`.**
+- **be/.env**: сгенерирован на сервере (секреты `openssl`, `.env` 600/640, `plegkody:www-data`): `POSTGRES_CONNECTION_STRING` → `127.0.0.1:5455/metapromt`, `POSTGRES_SCHEMA=metapromt`, storage на `/srv/metapromt/storage/organizations`, crawl4ai/playwright paths, `PUBLIC_BASE_URL=https://portal.metapromt.ru`, Langfuse-ключи из prod Langfuse, `DEFAULT_MAIN_ORG_*` = MetaPromt/metapromt, супер-админ `superadmin@metapromt.ru` (пароль в `be/.env`). `LITELLM_VIRTUAL_KEY` оставлен плейсхолдером (оператор впишет позже).
+- **Схема БД**: на чистой БД `alembic upgrade heads` не работает (baseline — пустой stamp, базовые таблицы создаются репозиториями). Порядок: **остановить API → `DROP SCHEMA metapromt CASCADE` → `python -m src.scripts.init_dev_schema --schema metapromt`** (базовые таблицы + Alembic до head) → запуск API (startup-bootstrap создаёт/выравнивает main org + супер-админа и заменяет placeholder-пароль). Граф AGE `metapromt_graph` создан.
+- **systemd**: `/etc/systemd/system/metapromt-api.service` (User=www-data, `uvicorn src.main:app --host 127.0.0.1 --port 8000`), enabled+active; `curl 127.0.0.1:8000/health` → `{"status":"ok"}`.
+- **UI**: Node 22.23.3 (nodesource), `npm ci` + `npm run build`, выложено в `/var/www/portal.metapromt.ru` (www-data).
+- **Автодеплой**: `core.hooksPath=.githooks`, скрипты исполнимы. Нюанс: `scripts/deploy_after_pull.sh` по умолчанию выкладывает UI в `/var/www/portal.metapromt.com`; создан симлинк `/var/www/portal.metapromt.com → /var/www/portal.metapromt.ru` (rsync следует за ним), чтобы не менять репозиторий.
+- **Nginx/TLS**: vhost `portal.metapromt.ru` (статика UI + `location /api/` → FastAPI с `proxy_buffering off` для SSE, SPA-fallback), сертификат Let's Encrypt выпущен, http→https 301. Внешне: `https://portal.metapromt.ru/` → 200 (SPA «MetaPromt»), `/api/*` проксируется на backend.
+
 ## 9) Финальные проверки “всё поднято”
 
 ### 9.1 Сервисы ОС
@@ -1536,6 +1550,10 @@ sudo ss -lntp
 systemctl --failed
 sudo journalctl -p err -n 100 --no-pager
 ```
+
+>>>DONE 10.10.2026 (smartape-1, prod): §9–§10 пройдены. nginx/docker/metapromt-api — active; docker: AGE + 6 контейнеров Langfuse (healthy/Up). Публично слушают только `:22/:80/:443`, все внутренние сервисы — `127.0.0.1`. TLS: сертификаты `portal.metapromt.ru` и `langfuse.metapromt.ru` (ECDSA, до 08.01.2027), `certbot renew --dry-run` — успех. Health: backend `{"status":"ok"}`, `https://portal.metapromt.ru/` → 200, `https://langfuse.metapromt.ru/api/public/health` → 200, http→https 301. Login smoke: `POST /api/v1/auth/login` (superadmin из `be/.env`) → 200, access-token получен.
+
+>>>DONE 10.10.2026 (smartape-1, TEST contour, по `contours_and_ports.md`): контуры изолированы. Postgres+AGE (`mp-test`, контейнер `metapromt-age-test`, `127.0.0.1:5456`, схема `metapromt_test`, расширения age/vector); Langfuse v3 (`mp-test-langfuse`: web 3001, worker 3031, clickhouse 8124/9001, minio 9011/9021, postgres 5433, redis 6380; `NEXTAUTH_URL=https://langfuse.test.metapromt.ru`, org/project «MetaPromt Test»); backend — отдельный systemd-юнит `metapromt-api-test` (`be/.env.test`, `127.0.0.1:8001`, `POSTGRES_SCHEMA=metapromt_test`, `LANGFUSE_BASE_URL=http://127.0.0.1:3001`); UI выложен в `/var/www/portal.test.metapromt.ru`; n8n (`mp-test-n8n`, контейнер `n8n-test`, `127.0.0.1:5679`, БД `n8n_test` в test-Postgres). Nginx: vhost `portal.test` (UI + `/api/`→8001), `langfuse.test` (→3001), `n8n.test` (→5679, basic-auth + открытые вебхуки); один сертификат Let's Encrypt на 3 домена. Проверки: `https://portal.test.metapromt.ru/` → 200 (SPA), `langfuse.test/api/public/health` → 200, `n8n.test` editor → 401, `/webhook/probe` → 404, http→https 301; login smoke обоих контуров → 200. Все internal-порты уникальны (3000/3001, 3030/3031, 5432/5433, 5455/5456, 5678/5679, 6379/6380, 8000/8001, 8123/8124, 9000/9001, 9010/9011, 9020/9021); публично — только `:22/:80/:443`.
 
 ## 11) Что делать, если что-то пошло не так (быстрый debug)
 
