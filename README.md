@@ -23,17 +23,29 @@ metapromt_infra/
 │   └── env.py                 # inspect / create / update credentials
 │
 ├── servers/                   # one folder per server (committed)
-│   └── trendkey/
+│   └── metapromt-<alias>/     # organization-prefixed alias (metapromt-, plegkody-)
 │       ├── server.md          # server card — single source of truth
 │       ├── env.example        # template listing the required env keys
 │       ├── docs/              # access instructions, runbooks
-│       └── scripts/           # server-side scripts kept in source control
+│       ├── scripts/           # server-side scripts kept in source control
+│       └── skills/            # skills that apply to THIS server only
+│
+├── skills/                    # company-wide skills (span several servers)
 │
 ├── secrets/                   # GIT-IGNORED credentials (not committed)
-│   └── trendkey.env           # real values for the trendkey server
+│   └── metapromt-<alias>.env  # real values for that server
 │
 └── tests/                     # unit tests for common/ and tools/
 ```
+
+### Naming & skills (see `AGENTS.md`)
+
+* Every server alias and resource is prefixed with the owning organization:
+  `metapromt-` (MetaPromt) or `plegkody-` (personal/PLEGKODY). This repo holds
+  only **MetaPromt** infrastructure.
+* Company-wide skills live in `skills/`; single-server skills live in
+  `servers/<alias>/skills/`. Moved global skills leave a thin redirect stub in
+  the original global skill root.
 
 ### Why this split
 

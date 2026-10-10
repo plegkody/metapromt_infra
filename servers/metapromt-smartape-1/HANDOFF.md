@@ -23,10 +23,10 @@
 | Что | Путь |
 |---|---|
 | Правила проекта (читать первым) | `AGENTS.md` |
-| **Серверная карточка (читать ПЕРЕД любой операцией)** | `servers/smartape-1/server.md` |
-| **Runbook (со «Статусом прохождения»)** | `servers/smartape-1/docs/full_bootstrap_runbook.md` |
-| План контуров и портов | `servers/smartape-1/docs/contours_and_ports.md` |
-| Секреты (git-ignored, НЕ читать в чат) | `secrets/smartape-1.env` |
+| **Серверная карточка (читать ПЕРЕД любой операцией)** | `servers/metapromt-smartape-1/server.md` |
+| **Runbook (со «Статусом прохождения»)** | `servers/metapromt-smartape-1/docs/full_bootstrap_runbook.md` |
+| План контуров и портов | `servers/metapromt-smartape-1/docs/contours_and_ports.md` |
+| Секреты (git-ignored, НЕ читать в чат) | `secrets/metapromt-smartape-1.env` |
 | Инструменты SSH/секретов | `tools/ssh.py`, `tools/env.py`, `common/env.py` |
 
 ## 3. Как подключаться
@@ -48,7 +48,7 @@
 
 Письмо SmartApe «Виртуальный сервер (VPS) подключён»: VM `metapromt-smartape-1` (id 95173),
 панель VMmanager — https://vps.smartape.net. Реквизиты уже перенесены в серверную карточку и в
-`secrets/smartape-1.env`. Исходное письмо — у оператора (в репозитории не хранится).
+`secrets/metapromt-smartape-1.env`. Исходное письмо — у оператора (в репозитории не хранится).
 
 ## 6. Задачи (локальный блокнот platform-tasks)
 
@@ -92,7 +92,7 @@ WordPress (бывший §3), PHP-FPM и MariaDB **исключены** из run
 
 ## 9. Правила ведения работы (обязательно)
 
-- Перед любой операцией на сервере — читать `servers/smartape-1/server.md`.
+- Перед любой операцией на сервере — читать `servers/metapromt-smartape-1/server.md`.
 - После **каждого** изменения на сервере — запись в «Журнал изменений» карточки (MSK, кто, под
   каким пользователем, что и результаты команд).
 - Каждый шаг runbook: маркер `>>>DONE <дата>` в теле файла + обновить таблицу «Статус прохождения»
@@ -111,7 +111,7 @@ WordPress (бывший §3), PHP-FPM и MariaDB **исключены** из run
 
 ## 11. Первые шаги нового агента (quick start)
 
-1. Прочитать `AGENTS.md`, `servers/smartape-1/server.md` и этот файл.
+1. Прочитать `AGENTS.md`, `servers/metapromt-smartape-1/server.md` и этот файл.
 2. Проверить доступ: `ssh smartape-1 "hostname; uname -a; sudo -n whoami; ss -tlnp"`.
 3. Открыть основную задачу: `python C:\Users\plegk\.agents\skills\platform-tasks\platform_tasks.py --target local local-get local:76629551`.
-4. Начать §1 runbook (`servers/smartape-1/docs/full_bootstrap_runbook.md`) и дальше по списку из §8.
+4. Начать §1 runbook (`servers/metapromt-smartape-1/docs/full_bootstrap_runbook.md`) и дальше по списку из §8.

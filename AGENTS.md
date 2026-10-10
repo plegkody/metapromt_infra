@@ -7,7 +7,8 @@ control under `secrets/`.
 ## Repository Structure (Mandatory)
 
 - `servers/<alias>/` — everything belonging to one server: `server.md` (card),
-  `env.example` (key template), `docs/`, `scripts/`.
+  `env.example` (key template), `docs/`, `scripts/`, `skills/`.
+- `skills/<name>/` — company-wide skills that span several servers (e.g. monitoring).
 - `secrets/<alias>.env` — git-ignored credentials for that server (never commit).
 - `common/` — shared helpers (e.g. `common/env.py`).
 - `tools/` — CLI entry points (`tools/ssh.py`, `tools/env.py`).
@@ -15,6 +16,38 @@ control under `secrets/`.
 
 The server alias is the join key: it names both `servers/<alias>/` and
 `secrets/<alias>.env`.
+
+## Scope — This Repo Is the MetaPromt Infrastructure SSOT (Mandatory)
+
+This repository is the **single source of truth for the infrastructure of the
+MetaPromt direction** — server cards, per-server skills, connection parameters
+and infrastructure documentation. The global `servers.yaml` registry
+(`~/.config/opencode/servers.yaml`) keeps concrete addresses and points here via
+its `infra_repo` field; skills and docs refer to a server by its logical key.
+
+Servers belonging to **other directions** (e.g. PLEGKODY / `plegkody.com`) MUST
+NOT be added here; they belong to their own direction/infrastructure repo.
+
+## Naming Convention (Mandatory)
+
+- Every server alias, server card, `env.example`, skill and main resource that
+  belongs to an organization MUST be prefixed with the organization name:
+  `metapromt-` for MetaPromt, `plegkody-` for personal/PLEGKODY resources
+  (e.g. `metapromt-ruvds-de`, `metapromt-smartape-1`, `metapromt-prod`).
+- The prefix makes the owning direction explicit and prevents mixing
+  organizations. The global registry keeps human-friendly `aliases`
+  (e.g. `ruvds-de`, `smartape-1`, `prod`) that resolve to the prefixed key.
+
+## Skills Placement (Mandatory)
+
+- **Company-wide skill** (can apply to any server of the company, e.g.
+  monitoring) → `skills/<name>/`.
+- **Company skill, not tied to a single server** → `skills/<name>/`.
+- **Server-specific skill** (applies to exactly one server) →
+  `servers/<alias>/skills/<name>/`.
+- Moved global skills leave a thin **stub** in the original global skill root
+  (`~/.agents/skills` or `~/.config/opencode/skill`) that only redirects to the
+  real skill in this repo; the authoritative content is maintained **here**.
 
 ## Secrets & Environment Files (Mandatory)
 

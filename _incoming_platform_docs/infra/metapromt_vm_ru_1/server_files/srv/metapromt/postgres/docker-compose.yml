@@ -1,0 +1,30 @@
+services:
+  age:
+    image: apache/age:latest
+    container_name: metapromt-age
+    restart: unless-stopped
+
+    # Важно: публикуем ТОЛЬКО на localhost (как и остальные сервисы на VM).
+    # Если вам нужно подключение извне — см. раздел 9.
+    ports:
+      - "127.0.0.1:${HOST_PORT:-5455}:5432"
+
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      POSTGRES_DB: "${POSTGRES_DB}"
+
+    volumes:
+      # Важно (PostgreSQL 18+): данные лежат в /var/lib/postgresql/<major>/data.
+      # Поэтому монтируем /var/lib/postgresql (а не /var/lib/postgresql/data),
+      # иначе в логах будет предупреждение/ошибка про "unused mount/volume".
+      - age_data:/var/lib/postgresql
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  age_data:

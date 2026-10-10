@@ -4,16 +4,16 @@
 > После любого изменения на сервере — дополняй секцию «Журнал изменений» (дата/время, кто сделал,
 > под каким пользователем, что именно изменилось и что показали команды).
 >
-> Реквизиты доступа: `secrets/smartape-1.env` (git-ignored); подключение — `ssh smartape-1 "..."`
+> Реквизиты доступа: `secrets/metapromt-smartape-1.env` (git-ignored); подключение — `ssh smartape-1 "..."`
 > (ключ `plegkody2`) или `python tools/ssh.py smartape-1 "..."` (пароль из env).
 >
-> Передача контекста для продолжения работ в другой сессии — `servers/smartape-1/HANDOFF.md`.
+> Передача контекста для продолжения работ в другой сессии — `servers/metapromt-smartape-1/HANDOFF.md`.
 
 ## 1. Общая информация
 
 | Параметр | Значение |
 |---|---|
-| Алиас в репозитории | `smartape-1` |
+| Алиас в репозитории | `metapromt-smartape-1` (registry key `metapromt-prod`, aliases `prod`, `smartape-1`, `metapromt.smartape`) |
 | Название / hostname | metapromt.ru |
 | Роль | **новый продуктивный** сервер MetaPromt (прежний прод metapromt.com → тестовый, сейчас недоступен) |
 | Имя VM у провайдера | metapromt-smartape-1 (VM id 95173) |
@@ -33,9 +33,9 @@
 |---|---|
 | Ключевой вход (основной) | `ssh smartape-1` → пользователь `plegkody` (ключ `~/.ssh/plegkody2` из `~/.ssh/config`). Алиас `smartape-1`: HostName 91.219.151.244, User plegkody, IdentityFile ~/.ssh/plegkody2, ForwardAgent yes |
 | Ключевой вход для root | тот же ключ в `/root/.ssh/authorized_keys` — `ssh root@91.219.151.244` |
-| Пароль по SSH (root) | пароль в `secrets/smartape-1.env` (`SSH_PASSWORD`) — подключаться только через `python tools/ssh.py smartape-1 ...`; **включён** (отключить только по явному указанию после проверки ключевого доступа) |
+| Пароль по SSH (root) | пароль в `secrets/metapromt-smartape-1.env` (`SSH_PASSWORD`) — подключаться только через `python tools/ssh.py smartape-1 ...`; **включён** (отключить только по явному указанию после проверки ключевого доступа) |
 | Пользователи | `plegkody` (uid 1000, в группе `sudo`, NOPASSWD), `root` |
-| Панель VMmanager | `VM_URL` / `VM_LOGIN` / `VM_PASSWORD` в `secrets/smartape-1.env` |
+| Панель VMmanager | `VM_URL` / `VM_LOGIN` / `VM_PASSWORD` в `secrets/metapromt-smartape-1.env` |
 
 ## 3. Сеть
 
@@ -57,9 +57,9 @@ WordPress `*.test-blog.metapromt.com` остаётся на `.com`. TTL 300 на
 
 - Слушает только `sshd :22` (IPv4+IPv6) — больше публичных портов нет.
 - nginx, Docker, СУБД, PHP и т.п. — **не установлены** (стек ещё не развёрнут).
-- Развёртывание — по runbook: `servers/smartape-1/docs/full_bootstrap_runbook.md`
+- Развёртывание — по runbook: `servers/metapromt-smartape-1/docs/full_bootstrap_runbook.md`
   (адаптирован из `metapromt.com`).
-- План контуров и портов (prod + test, изоляция портов): `servers/smartape-1/docs/contours_and_ports.md`.
+- План контуров и портов (prod + test, изоляция портов): `servers/metapromt-smartape-1/docs/contours_and_ports.md`.
 
 ## 5. Ограничения / риски
 
@@ -72,11 +72,11 @@ WordPress `*.test-blog.metapromt.com` остаётся на `.com`. TTL 300 на
 
 | Дата/время (MSK) | Кто | Пользователь | Что изменилось |
 |---|---|---|---|
-| 10.10.2026 ~14:30 | агент | локально (репо) | Заведён сервер `smartape-1` в структуре репозитория: созданы `servers/smartape-1/server.md` и `servers/smartape-1/env.example`; при отсутствии реального пароля файл `secrets/smartape-1.env` создан из шаблона. |
+| 10.10.2026 ~14:30 | агент | локально (репо) | Заведён сервер `smartape-1` в структуре репозитория: созданы `servers/metapromt-smartape-1/server.md` и `servers/metapromt-smartape-1/env.example`; при отсутствии реального пароля файл `secrets/metapromt-smartape-1.env` создан из шаблона. |
 | 10.10.2026 ~15:10 | агент | root (пароль) | Настроен ключевой SSH-доступ: публичный ключ `plegkody2` добавлен в `/root/.ssh/authorized_keys`; создан пользователь `plegkody` (ключ в `/home/plegkody/.ssh/authorized_keys`, группа `sudo`, `/etc/sudoers.d/plegkody` NOPASSWD); парольная аутентификация оставлена включённой. Проверено: `ssh smartape-1` → `plegkody`, `sudo -n` работает; `ssh root@91.219.151.244` → `root`. |
 | 10.10.2026 ~15:15 | агент | plegkody | Инвентаризация: Ubuntu 26.04 LTS (kernel 7.0.0-22-generic), 12 vCPU / 62 GiB RAM / 500 GB (`/` занято 2.9 GB), swap нет; слушает только `sshd :22`. Приложения не установлены. |
-| 10.10.2026 ~15:20 | агент | локально (репо) | Создан глобальный навык `metapromt-smartape-1` (`~/.cursor/skills/metapromt-smartape-1/SKILL.md`). В проект перенесён и адаптирован runbook → `servers/smartape-1/docs/full_bootstrap_runbook.md`. Заведены локальные задачи (platform-tasks): bootstrap metapromt.ru, SSH-доступ, перенос runbook, DNS-записи. |
-| 10.10.2026 ~15:40 | агент | локально (репо) | Уточнение требований оператора: поднимаем **два контура** (prod и test) с порталом, Langfuse и n8n в каждом, с изоляцией портов. Добавлен план `servers/smartape-1/docs/contours_and_ports.md`. DNS-план расширен (prod + test + n8n); apex `metapromt.ru` не трогаем (там сайт CS-Cart на другом хостинге). Обновлены локальные задачи (родитель, DNS, новая подзадача n8n/test-контур). |
+| 10.10.2026 ~15:20 | агент | локально (репо) | Создан глобальный навык `metapromt-smartape-1` (`~/.cursor/skills/metapromt-smartape-1/SKILL.md`). В проект перенесён и адаптирован runbook → `servers/metapromt-smartape-1/docs/full_bootstrap_runbook.md`. Заведены локальные задачи (platform-tasks): bootstrap metapromt.ru, SSH-доступ, перенос runbook, DNS-записи. |
+| 10.10.2026 ~15:40 | агент | локально (репо) | Уточнение требований оператора: поднимаем **два контура** (prod и test) с порталом, Langfuse и n8n в каждом, с изоляцией портов. Добавлен план `servers/metapromt-smartape-1/docs/contours_and_ports.md`. DNS-план расширен (prod + test + n8n); apex `metapromt.ru` не трогаем (там сайт CS-Cart на другом хостинге). Обновлены локальные задачи (родитель, DNS, новая подзадача n8n/test-контур). |
 | 10.10.2026 ~16:00 | оператор | панель reg.ru | Оператор завёл DNS-записи (зона `metapromt.ru` на `ns1.reg.ru`/`ns2.reg.ru`). Прод-записи и `portal.test` работают: `portal.metapromt.ru`, `langfuse.metapromt.ru`, `n8n.metapromt.ru`, `portal.test.metapromt.ru` → 91.219.151.244 ✓. При этом `langfuse.test.metapromt.ru` и `n8n.test.metapromt.ru` отдают **NXDOMAIN на авторитативных NS**, хотя в панели отображаются — им требуется повторно сохраниться/примениться. Apex `@` и `www` по-прежнему → 185.179.190.68 (сайт CS-Cart, не трогаем). |
 | 10.10.2026 ~16:20 | оператор | панель reg.ru | Оператор удалил и заново добавил `A langfuse.test` и `A n8n.test`. Перепроверка: **все 6 записей** резолвятся → 91.219.151.244 (авторитативные NS `ns1.reg.ru`/`ns2.reg.ru` и публичные 1.1.1.1/8.8.8.8/9.9.9.9): portal, langfuse, n8n, portal.test, langfuse.test, n8n.test. DNS-этап закрыт. |
 | 10.10.2026 ~17:00 | агент | plegkody (sudo) | Runbook §1: `apt update && upgrade` (46 пакетов; установлен kernel 7.0.0-38, работающий — 7.0.0-22) + базовые пакеты. Версии: git 2.53.0, curl 8.18.0, openssl 3.5.5, rsync 3.4.1, unzip 6.00. ОС: Ubuntu 26.04 LTS (codename `resolute`). |
@@ -98,4 +98,4 @@ WordPress `*.test-blog.metapromt.com` остаётся на `.com`. TTL 300 на
 | 10.10.2026 ~20:05 | агент | plegkody (sudo) | Удалён `LITELLM_METAPROMT_SEPTOLIT_VIRTUAL_KEY` из `be/.env` и `be/.env.test` (виртуальные ключи организаций задаются в UI и хранятся в БД; в env остаётся только дефолтный `LITELLM_VIRTUAL_KEY`). Backend'ы перезапущены, health ok. Комментарий из `env_patches/pending.env` убран. |
 | 10.10.2026 ~20:10 | агент | локально (репо/правила) | В глобальный `AGENTS.md` добавлено правило: tracked-файлы на сервере менять только через коммиты (прямые правки — лишь по явному файл-скоупному указанию). В platform-репо: `be/.env.test` добавлен в `.gitignore`, septolit-ключ убран из `.env.prod.example` (коммит `24bd4867`). |
 | 10.10.2026 ~20:20 | агент | plegkody (sudo) | Env-инструменты расширены: единый `/usr/local/bin/env_file_tool` (`keys` — только имена; `patch` — точечно; `replace` — замена файла целиком; бэкапы `<target>.bak.<ts>`, значения не выводятся). Старый `apply_env_patch` удалён. В навык `metapromt-smartape-1` добавлены клиентские обёртки `env-fetch.ps1` / `env-push.ps1` / `env-keys.ps1` (pull env целиком → правка локально → push). Инвариант: агент видит только ИМЕНА переменных, никогда значения. Проверено на dummy-файлах. |
-| 10.10.2026 ~20:35 | агент | plegkody (sudo) | Env-workflow доработан: `env-push.ps1` нормализует CRLF→LF при заливке и по умолчанию УДАЛЯЕТ локальный файл (`-KeepLocal` — сохранить); `env_file_tool patch` игнорирует `\r` в значениях. В навык `metapromt-smartape-1` и в глобальный `AGENTS.md` добавлены правила (env-файлы только в git-ignored местах; LF при записи на Unix-сервер; удаление локальной копии после push). Прод `be/.env` залит обратно целиком (replace), `metapromt-api` перезапущен, health ok. Тестовый `be/.env.test` скачан на локальную машину `secrets/smartape-1.test.be.env` для просмотра. |
+| 10.10.2026 ~20:35 | агент | plegkody (sudo) | Env-workflow доработан: `env-push.ps1` нормализует CRLF→LF при заливке и по умолчанию УДАЛЯЕТ локальный файл (`-KeepLocal` — сохранить); `env_file_tool patch` игнорирует `\r` в значениях. В навык `metapromt-smartape-1` и в глобальный `AGENTS.md` добавлены правила (env-файлы только в git-ignored местах; LF при записи на Unix-сервер; удаление локальной копии после push). Прод `be/.env` залит обратно целиком (replace), `metapromt-api` перезапущен, health ok. Тестовый `be/.env.test` скачан на локальную машину `secrets/metapromt-smartape-1.test.be.env` для просмотра. |

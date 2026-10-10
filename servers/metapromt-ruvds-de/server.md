@@ -1,0 +1,74 @@
+# Карточка сервера — metapromt-ruvds-de (RUVDS Germany, LiteLLM)
+
+> Единый источник правды об этом сервере. **Перед любой операцией на сервере читай этот файл.**
+> После любого изменения на сервере — дополняй секцию «Журнал изменений» (дата/время MSK, кто
+> сделал, под каким пользователем, что именно изменилось и что показали команды).
+>
+> Реквизиты доступа: `secrets/metapromt-ruvds-de.env` (git-ignored). Не выводить значения в чат.
+> Подключение: `ssh ruvds-de` (интерактивно) / `ssh -A -o RemoteCommand=none ruvds-de "..."`.
+> Реестр: ключ `metapromt-ruvds-de` в `~/.config/opencode/servers.yaml` (алиасы `ruvds-de`,
+> `metapromt.ruvds-de`). Навык сервера: `servers/metapromt-ruvds-de/skills/metapromt-ruvds-de/`.
+
+## 1. Общая информация
+
+| Параметр | Значение |
+|---|---|
+| Алиас в репозитории | `metapromt-ruvds-de` |
+| Registry key | `metapromt-ruvds-de` (aliases: `ruvds-de`, `metapromt.ruvds-de`) |
+| Название / hostname | RUVDS Germany, `ruvds-f1bet` |
+| IP | 195.133.94.48 |
+| Провайдер | RUVDS (Германия) |
+| ОС | Ubuntu (systemd) |
+| Пользователь | `root` (ключ `~/.ssh/plegkody`) |
+| Роль | Вспомогательный сервер MetaPromt: LiteLLM (LLM-прокси), Redis, n8n, Telegram Proxy gateway |
+| Рабочая директория | `/srv` |
+
+## 2. Доступ
+
+| Способ | Реквизиты |
+|---|---|
+| SSH (интерактивно) | `ssh ruvds-de` (в конфиге задан `RemoteCommand cd /srv && bash`, `RequestTTY yes`) |
+| SSH (одна команда) | `ssh -A -o RemoteCommand=none ruvds-de "..."` |
+| Ключ | `~/.ssh/plegkody`, alias `ruvds-de` в `~/.ssh/config` |
+| Секреты | `secrets/metapromt-ruvds-de.env` (SSH, LiteLLM master key, БД) |
+
+## 3. Программное обеспечение и сервисы
+
+| Компонент | Детали |
+|---|---|
+| LiteLLM | Docker-контейнер `litellm-litellm-1` (`ghcr.io/berriai/litellm:rollback-local`), `network_mode: host`, порт `4000` (закрыт UFW; наружу через Nginx `llm.codoproject.ru:443` или SSH-туннель) |
+| Redis | `litellm-redis-1` (`redis:7-alpine`), `127.0.0.1:6379` |
+| n8n | `n8n` (`n8nio/n8n:latest`), `127.0.0.1:5678` |
+| PostgreSQL | `postgresql@14-main`, порт `5432` (БД `litellm_db`, пользователь `plegkody`) |
+| Nginx | `0.0.0.0:80,443` (TLS для `llm.codoproject.ru`, `codoproject.ru`) |
+| Telegram Proxy | gateway (systemd), см. навык сервера |
+| OpenCode | v1.17.8 (`/usr/local/bin/opencode` → `/root/.opencode/bin/opencode`) |
+| Панель | ISPmanager (`/usr/local/mgr5`) |
+| Docker compose | `/srv/litellm/docker-compose.yml` (litellm + redis) |
+
+Важно (см. навык и `docs/`):
+- **Один файрвол — UFW.** Boot-hook ISPmanager `/etc/network/if-up.d/ispmgrfw` отключён
+  (`chmod -x`): иначе `iptables-restore` затирает правила UFW при ребуте.
+- Порт `4000`/`5432` наружу закрыты; `5432` разрешён только для `45.132.17.216` и docker-подсетей.
+- `--detailed_debug` держать выключенным (иначе json-лог растёт и забивает диск).
+- Контейнер `litellm-litellm-1` всегда `unhealthy` (в образе нет `curl`) — это норма.
+
+## 4. Документация
+
+- Аудит безопасности ruvds-de: `docs/ruvds_de_security_audit.md`.
+- LiteLLM/Platform DevOps: `docs/lightlm_devops_guide.md` (уточнить принадлежность при раскладке).
+- Миграции LiteLLM: `docs/litellm_*_migration_guide.md`.
+- Навык сервера (операции, диагностика, уроки): `skills/metapromt-ruvds-de/SKILL.md`.
+
+## 5. Ограничения / риски
+
+- LiteLLM обслуживает Platform (переменная `LITELLM_BASE_URL` в `be/.env` → `https://llm.codoproject.ru/v1`).
+- Локальная разработка (Win11) не достучится до LiteLLM по 443 напрямую — нужен SSH-туннель
+  (`ruvdsde:4000`), см. навык.
+- PostgreSQL падал 16.08.2026 из-за переполнения диска логом LiteLLM (81 G) — держать ротацию логов.
+
+## 6. Журнал изменений
+
+| Дата/время (MSK) | Кто | Пользователь | Что изменилось |
+|---|---|---|---|
+| 10.10.2026 ~21:00 | агент | локально (репо) | Сервер заведён в метапромт-инфраструктуру: создана карточка `servers/metapromt-ruvds-de/server.md`, `env.example`; навык перенесён из глобального `ruvds-de` → `servers/metapromt-ruvds-de/skills/metapromt-ruvds-de/` (переименован в `metapromt-ruvds-de`); скрипты `health_check.py`, `tg_add_bot.py` перенесены. Секреты (LiteLLM master key, пароль БД) вынесены в git-ignored `secrets/metapromt-ruvds-de.env`, из текста навыка удалены. Навыки LiteLLM перенесены как `metapromt-litellm-restart` / `metapromt-litellm-spend`. В глобальном корне оставлены stub-ы-отсылки. |

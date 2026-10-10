@@ -1,0 +1,151 @@
+---
+name: metapromt-smartape-1
+description: Manage the MetaPromt production server (logical key `metapromt-prod` in the global registry `servers.yaml`; SmartApe VPS, host alias `smartape-1`, user plegkody, key plegkody2) — SSH access, bootstrap per runbook, service management, diagnostics. Use when the user asks to connect to or operate on the production server / the SmartApe server / smartape-1, or to (re)provision its stack (nginx, Docker, Postgres+AGE, Langfuse, FastAPI backend, React UI). Authoritative content lives in the metapromt_infra repo (D:\DEV\metapromt_infra\servers\metapromt-smartape-1\). The former production server (key `metapromt-old-prod`) is now the test server and is currently unreachable.
+compatibility: opencode
+---
+
+# metapromt-smartape-1 — production server (key `metapromt-prod`, SmartApe)
+
+> **Canonical location:** `D:\DEV\metapromt_infra\servers\metapromt-smartape-1\`
+> (server card `server.md`, this skill, scripts). This skill is authoritative here; the global
+> skill root keeps only a redirect stub.
+>
+> **Single source of truth for the address** is `C:\Users\plegk\.config\opencode\servers.yaml`
+> (key `metapromt-prod`). The `{{metapromt-prod.*}}` tokens below resolve there. Never hardcode a domain here.
+
+## Server Info
+
+| Параметр | Значение |
+|---|---|
+| **Registry key** | `prod` (see `servers.yaml`) |
+| **Hostname** | `{{metapromt-prod.host}}` |
+| **IP** | `{{metapromt-prod.ip}}` (основной) + `94.198.52.193` (доп.) |
+| **Провайдер** | SmartApe — VM `metapromt-smartape-1` (id 95173), панель https://vps.smartape.net |
+| **OS** | Ubuntu 26.04 LTS (kernel 7.0.0-22-generic) |
+| **Ресурсы** | 12 vCPU / 62 GiB RAM / 500 GB NVMe (KVM), swap 0 |
+| **User** | `plegkody` (в группе `sudo`, NOPASSWD) |
+| **SSH key** | `~/.ssh/plegkody2` |
+| **SSH host alias** | `{{metapromt-prod.ssh_alias}}` |
+| **Relation to old prod** | former prod (key `old_prod`) → теперь ТЕСТОВЫЙ сервер; сейчас недоступен из-за аварии у оператора |
+
+## SSH Config (в `~/.ssh/config`)
+
+```
+Host smartape-1
+    HostName {{metapromt-prod.ip}}
+    User plegkody
+    Port 22
+    IdentityFile ~/.ssh/plegkody2
+    IdentitiesOnly yes
+    AddKeysToAgent yes
+    ForwardAgent yes
+    ServerAliveInterval 60
+    ServerAliveCountMax 3
+    StrictHostKeyChecking accept-new
+```
+
+## Подключение
+
+```powershell
+# Одиночная команда (ключевой вход, пользователь plegkody)
+ssh smartape-1 "whoami; hostname"
+
+# Интерактивная сессия
+ssh smartape-1
+
+# Вход root по тому же ключу также включён
+ssh root@{{metapromt-prod.ip}} "whoami"
+
+# Через инструмент репозитория metapromt_infra (пароль из secrets/smartape-1.env)
+python tools/ssh.py smartape-1 "uptime"
+```
+
+Все приложения должны слушать **только `127.0.0.1`**; наружу публикуется только nginx (`:80/:443`).
+Секреты — только в `.env` на сервере (не в git).
+
+## Текущий статус (обновлено 10.10.2026)
+
+- Сервер **развёрнут**: nginx+certbot, Docker Engine, PostgreSQL+Apache AGE, Langfuse v3, FastAPI-бэкенд, React-UI, n8n.
+- **Два изолированных контура** (разные контейнеры/сети/порты): **prod** (`{{metapromt-prod.portal}}`, `{{metapromt-prod.langfuse}}`, `{{metapromt-prod.n8n}}`; key `metapromt-prod`) и **test** (`{{metapromt-prod-test.portal}}`, `{{metapromt-prod-test.langfuse}}`, `{{metapromt-prod-test.n8n}}`; key `metapromt-prod-test`).
+- Стек поднят полностью; статус прохождения — таблица в runbook (все prod+test `[x]`).
+- План портов/контуров — `servers/metapromt-smartape-1/docs/contours_and_ports.md` (репо `metapromt_infra`).
+- Парольный SSH-доступ **оставлен включённым** (ключевой настроен; отключать — только по явному указанию).
+- Открытые пункты: `LITELLM_VIRTUAL_KEY` (обновляется через env-патч — см. раздел ниже); `psycopg[binary]` добавлен в `be/requirements.txt` platform-репозитория.
+
+## Структура на сервере
+
+- Код: `/srv/metapromt/repos/metapromt_platform/` (один checkout; контур выбирается `.env`/`.env.test` и systemd-юнитами).
+- Контуры: `/srv/metapromt/{prod,test}/{postgres,langfuse,n8n}/`.
+- Хранилище: `/srv/metapromt/storage/` (org-файлы), `/srv/metapromt/platform_data/` (crawl4ai, playwright), `/srv/metapromt/env_patches/` (env-патчи).
+- systemd: `metapromt-api` (prod, `127.0.0.1:8000`), `metapromt-api-test` (test, `127.0.0.1:8001`); `nginx` — edge (`:80/:443`).
+- Публично слушают только `:22/:80/:443`; все остальные сервисы — `127.0.0.1`.
+
+## Работа с .env-файлами сервера (секреты без утечки в чат)
+
+Применимо к **любым** секретам (LLM-ключи, токены интеграций и т.п.) и к любому серверу (выбирается по SSH-alias).
+
+**Железный инвариант:** агент **никогда** не читает и не печатает ЗНАЧЕНИЯ переменных
+(никаких `Read`/`cat`/`type`/`Get-Content` env-файлов). Допустимо узнавать только **список имён**
+переменных — специальными скриптами.
+
+Инструмент на сервере: `/usr/local/bin/env_file_tool` (исходник `env_file_tool.sh` рядом с навыком):
+- `env_file_tool keys <file>` — печатает только ИМЕНА переменных (значения не выводятся);
+- `env_file_tool patch <patch_file> <target> [...]` — переносит ТОЛЬКО ключи из патча (точечно);
+- `env_file_tool replace <source_file> <target> [...]` — заменяет целевой файл ЦЕЛИКОМ.
+- Любая мутация: бэкап `<target>.bak.<ts>`, сохраняются владелец/права, CRLF срезается.
+- `RESTART_SERVICES="svc1 svc2"` — перезапустить сервисы после patch/replace.
+
+### Сценарий A — синхронизация файла целиком (pull → правка локально → push)
+
+Клиентские обёртки лежат рядом с этим навыком (`env-fetch.ps1`, `env-push.ps1`, `env-keys.ps1`):
+
+1. **Скачать текущий env локально** (значения не печатаются, показываются только имена):
+   ```powershell
+   & "<skill>\env-fetch.ps1" -Alias <host> -Remote <remote.env> -Local <local file>
+   ```
+2. Оператор правит локальный файл.
+3. **Залить обратно целиком** (по умолчанию `-Mode replace`; `-Mode patch` — только ключи из файла):
+   ```powershell
+   & "<skill>\env-push.ps1" -Alias <host> -Local <local file> -Remote <remote.env> -Restart "metapromt-api metapromt-api-test"
+   ```
+
+### Сценарий B — точечный патч на сервере (напр. LiteLLM-ключ)
+
+1. Файл-патч: `/srv/metapromt/env_patches/pending.env` (имена + `CHANGE_ME`).
+2. Оператор сам вписывает значения.
+3. Агент применяет:
+   ```bash
+   RESTART_SERVICES="metapromt-api metapromt-api-test" env_file_tool patch \
+     /srv/metapromt/env_patches/pending.env \
+     /srv/metapromt/repos/metapromt_platform/be/.env \
+     /srv/metapromt/repos/metapromt_platform/be/.env.test
+   ```
+
+Проверить имена без значений: `env_file_tool keys <file>` (на сервере) или `env-keys.ps1 -Path <local>`.
+
+**Правила безопасности и формат (обязательно):**
+- Env-файлы **никогда** не должны попадать в репозиторий: храните их в git-ignored каталоге
+  (напр. `secrets/`; маски `secrets/` и `*.env` уже в `.gitignore`). Перед сохранением проверяйте
+  `git check-ignore -v <path>`.
+- **Переносы строк:** правка на Windows добавляет CRLF, а сервер — Unix. При заливке переносы
+  нормализуются в LF: `env-push.ps1` делает это на клиенте, `env_file_tool replace` дополнительно
+  срезает `\r` на сервере, `patch` игнорирует `\r` в значениях.
+- **По умолчанию локальный файл удаляется после успешной заливки** (`env-push.ps1`); чтобы
+  сохранить — передайте `-KeepLocal`.
+
+## Диагностика
+
+```powershell
+ssh smartape-1 "hostname; uname -a; uptime; free -h; df -h /"
+ssh smartape-1 "ss -tlnp"                      # какие порты слушают
+ssh smartape-1 "sudo systemctl status nginx --no-pager"
+ssh smartape-1 "sudo docker ps"
+```
+
+## Примечания
+
+- Стек ещё не установлен — команды управления сервисами (nginx/docker/systemd) заработают после
+  прохождения runbook.
+- Пользователь `plegkody` создан 10.10.2026; `root` по паролю тоже доступен до отключения парольной
+  аутентификации.
+- Репозиторий инфраструктуры: `D:\DEV\metapromt_infra` (server card: `servers/metapromt-smartape-1/server.md`).
