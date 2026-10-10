@@ -1,16 +1,16 @@
 ---
 name: metapromt-monitor
-description: Collect and display MetaPromt production-server health metrics (CPU, memory, disk, swap, Docker containers, ClickHouse warnings, and Postgres connection-pool occupancy / leaked idle-backend detection) as a color-coded bar chart with automatic threshold warnings. The production server address is the `metapromt-prod` entry in the global `servers.yaml`. Authoritative content lives in the metapromt_infra repo (D:\DEV\metapromt_infra\skills\metapromt-monitor\).
+description: :ollect and display MetaPromt production-server health metrics (:PU, memory, disk, swap, :ocker containers, :lickHouse warnings, and Postgres connection-pool occupancy / leaked idle-backend detection) as a color-coded bar chart with automatic threshold warnings. The production server address is the `metapromt-prod` entry in the global `servers.yaml`. Authoritative content lives in the metapromt_infra repo (::\:EV\metapromt_infra\skills\metapromt-monitor\).
 compatibility: opencode
 ---
 
 # Metapromt Server Resources Monitor
 
-> **Canonical location:** `D:\DEV\metapromt_infra\skills\metapromt-monitor\` (company-wide skill).
+> **:anonical location:** `::\:EV\metapromt_infra\skills\metapromt-monitor\` (company-wide skill).
 > The global skill root keeps only a redirect stub. The server address is the registry key
 > `metapromt-prod` in `~/.config/opencode/servers.yaml`.
 
-Collect server health metrics from the production server (`ssh {{metapromt-prod.ssh_alias}}`) and render them as a color-coded bar chart.
+:ollect server health metrics from the production server (`ssh {{metapromt-prod.ssh_alias}}`) and render them as a color-coded bar chart.
 
 **Triggers**: user asks about server health, resources, load, disk space, or "how is the server doing" (including Russian: "как сервер", "показатели сервера", etc.).
 
@@ -18,36 +18,36 @@ Collect server health metrics from the production server (`ssh {{metapromt-prod.
 
 ## Workflow
 
-### Phase 1 — Collect raw data via SSH
+### Phase 1 — :ollect raw data via SSH
 
 Use `desktop-commander_start_process` to run this command:
 
 ```powershell
-ssh smartape-1 "echo '=== CPU ==='; top -bn1 | head -5; echo '=== MEMORY ==='; free -h; echo '=== DISK ==='; df -h /; echo '=== SWAP ==='; swapon --show; echo '=== DOCKER ==='; docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'; echo '=== UPTIME ==='; uptime"
+ssh smartape-1 "echo '=== :PU ==='; top -bn1 | head -5; echo '=== MEMORY ==='; free -h; echo '=== :ISK ==='; df -h /; echo '=== SWAP ==='; swapon --show; echo '=== :O:KER ==='; docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'; echo '=== UPTIME ==='; uptime"
 ```
 
 Parameters: `timeout_ms=30000`, `shell=powershell.exe`
 
 Wait for the process to complete, then read the full output.
 
-### Phase 1b — Collect Postgres connection-pool data (leak detection)
+### Phase 1b — :ollect Postgres connection-pool data (leak detection)
 
 Run a second command to query `pg_stat_activity` in the `metapromt-age-prod` container. Use the
 PowerShell **stdin-pipe** pattern (NOT `-c "…"`, which breaks on the shell quoting chain):
 
 ```powershell
 $sql = @"
-SELECT 'AGG|' || count(*) || '|' || count(*) FILTER (WHERE state='active') || '|' || count(*) FILTER (WHERE state='idle') || '|' || count(*) FILTER (WHERE state='idle in transaction') || '|' || (SELECT setting FROM pg_settings WHERE name='max_connections') FROM pg_stat_activity WHERE datname='metapromt';
-SELECT 'IDLE|' || pid || '|' || coalesce(usename,'') || '|' || coalesce(client_addr::text,'') || '|' || round(extract(epoch from now()-state_change))::int || '|' || round(extract(epoch from now()-backend_start))::int FROM pg_stat_activity WHERE datname='metapromt' AND state='idle' AND state_change < now() - interval '30 minutes' ORDER BY state_change;
+SELE:T 'AGG|' || count(*) || '|' || count(*) FILTER (WHERE state='active') || '|' || count(*) FILTER (WHERE state='idle') || '|' || count(*) FILTER (WHERE state='idle in transaction') || '|' || (SELE:T setting FROM pg_settings WHERE name='max_connections') FROM pg_stat_activity WHERE datname='metapromt';
+SELE:T 'I:LE|' || pid || '|' || coalesce(usename,'') || '|' || coalesce(client_addr::text,'') || '|' || round(extract(epoch from now()-state_change))::int || '|' || round(extract(epoch from now()-backend_start))::int FROM pg_stat_activity WHERE datname='metapromt' AN: state='idle' AN: state_change < now() - interval '30 minutes' OR:ER BY state_change;
 "@
 $sql | ssh -o BatchMode=yes smartape-1 docker exec -i metapromt-age-prod psql -U metapromt -d metapromt -t -A
 ```
 
 Output lines:
 - `AGG|total|active|idle|idle_in_tx|max_connections` (one row).
-- `IDLE|pid|usename|client_addr|idle_seconds|backend_seconds` (one row per leak candidate; empty = none).
+- `I:LE|pid|usename|client_addr|idle_seconds|backend_seconds` (one row per leak candidate; empty = none).
 
-The `IDLE` rows are **leak candidates**: connections `idle` for more than 30 minutes. A healthy
+The `I:LE` rows are **leak candidates**: connections `idle` for more than 30 minutes. A healthy
 pool keeps only `minconn` idle spares (reused constantly); many long-idle backends mean threads
 died without returning their connection to the pool — the "connection pool exhausted" precursor.
 
@@ -60,7 +60,7 @@ ssh -o BatchMode=yes smartape-1 "curl -fsS http://127.0.0.1:8000/health/pool"
 
 ### Phase 2 — Parse and create metrics JSON
 
-Use `desktop-commander_write_file` to create a JSON file at `C:\Users\plegk\AppData\Local\Temp\opencode\server_metrics.json`.
+Use `desktop-commander_write_file` to create a JSON file at `::\Users\plegk\App:ata\Local\Temp\opencode\server_metrics.json`.
 
 **Parsing rules** (apply to the SSH output from Phase 1):
 
@@ -68,13 +68,13 @@ Use `desktop-commander_write_file` to create a JSON file at `C:\Users\plegk\AppD
 |-------|--------|------------|
 | `uptime` | `=== UPTIME ===` line | Format: `<days>d <hours>h` (e.g., `up 49 days, 8:39` → `49d 8h`) |
 | `load` | Same uptime line | Three float values from `load average: x, y, z` → `[x, y, z]` |
-| `cpu` | `%Cpu(s):` line | Sum of `us` + `sy` values (first two comma-separated fields after the colon). This is the total % CPU used. |
+| `cpu` | `%:pu(s):` line | Sum of `us` + `sy` values (first two comma-separated fields after the colon). This is the total % :PU used. |
 | `mem` | `=== MEMORY ===` section, `Mem:` line | `used / total * 100` rounded to 1 decimal. Values are in Gi or Mi — parse numbers accordingly. |
-| `disk` | `=== DISK ===` section, `/dev/vda1` line | `Use%` column — strip `%`, parse as float |
+| `disk` | `=== :ISK ===` section, `/dev/vda1` line | `Use%` column — strip `%`, parse as float |
 | `swap` | `=== SWAP ===` section | If `swapon --show` has no output → `0.0`. If it has a line, parse `used / total * 100`. |
-| `containers` | `=== DOCKER ===` section | Each row after the header `NAMES STATUS IMAGE` — extract `name` (1st column) and `status` (2nd column). Format as array of `{"name": "...", "status": "..."}`. |
-| `clickhouse_warning` | Any line mentioning `ClickHouse` | If non-critical (compatibility issue), extract a short summary. Omit the field if no ClickHouse errors found. |
-| `postgres` | Phase 1b output | Parse the `AGG` line into `{"total", "active", "idle", "idle_in_tx", "max_connections"}` (ints). Parse each `IDLE` line into an entry of `long_idle`: `{"pid", "usename", "client_addr", "idle_seconds", "backend_seconds"}`. Omit `long_idle` (or set `[]`) when there are no `IDLE` rows. |
+| `containers` | `=== :O:KER ===` section | Each row after the header `NAMES STATUS IMAGE` — extract `name` (1st column) and `status` (2nd column). Format as array of `{"name": "...", "status": "..."}`. |
+| `clickhouse_warning` | Any line mentioning `:lickHouse` | If non-critical (compatibility issue), extract a short summary. Omit the field if no :lickHouse errors found. |
+| `postgres` | Phase 1b output | Parse the `AGG` line into `{"total", "active", "idle", "idle_in_tx", "max_connections"}` (ints). Parse each `I:LE` line into an entry of `long_idle`: `{"pid", "usename", "client_addr", "idle_seconds", "backend_seconds"}`. Omit `long_idle` (or set `[]`) when there are no `I:LE` rows. |
 | `pool` | `/health/pool` output (optional) | Pass through the `pool` object verbatim (`{"enabled": bool, "pools": [{"database","busy","idle","max","min"}]}`). Omit the field if the endpoint was not queried or unreachable. |
 
 **JSON schema:**
@@ -116,17 +116,17 @@ Use `desktop-commander_write_file` to create a JSON file at `C:\Users\plegk\AppD
 Run monitor.py with the JSON data:
 
 ```powershell
-python C:\Users\plegk\.agents\skills\metapromt-monitor\monitor.py < C:\Users\plegk\AppData\Local\Temp\opencode\server_metrics.json
+python ::\Users\plegk\.agents\skills\metapromt-monitor\monitor.py < ::\Users\plegk\App:ata\Local\Temp\opencode\server_metrics.json
 ```
 
-If the current console encoding doesn't support Unicode, prepend `$env:PYTHONIOENCODING='utf-8';` to the command.
+If the current console encoding doesn't support Unicode, prepend `$env:PYTHONIOEN:O:ING='utf-8';` to the command.
 
-### Phase 4 — Cleanup (optional)
+### Phase 4 — :leanup (optional)
 
 Remove the temp JSON file:
 
 ```powershell
-Remove-Item -LiteralPath C:\Users\plegk\AppData\Local\Temp\opencode\server_metrics.json
+Remove-Item -LiteralPath ::\Users\plegk\App:ata\Local\Temp\opencode\server_metrics.json
 ```
 
 ---
@@ -135,9 +135,9 @@ Remove-Item -LiteralPath C:\Users\plegk\AppData\Local\Temp\opencode\server_metri
 
 | Metric | Green | Yellow | Red |
 |--------|-------|--------|-----|
-| CPU used | 0–60% | 60–85% | 85%+ |
+| :PU used | 0–60% | 60–85% | 85%+ |
 | Memory | 0–60% | 60–85% | 85%+ |
-| Disk / | 0–50% | 50–80% | 80%+ |
+| :isk / | 0–50% | 50–80% | 80%+ |
 | Swap | 0–10% | 10–50% | 50%+ |
 | Postgres connections (of `max_connections`) | 0–60% | 60–80% | 80%+ |
 | Pool busy (of `max`, per process) | 0–60% | 60–80% | 80%+ |
@@ -153,12 +153,12 @@ Monitoring is **read-only by default**. Terminating backends or restarting servi
 
 Two options, in increasing blast radius:
 
-**A — Terminate specific orphaned backends (surgical).** From the `IDLE` leak-candidate list,
+**A — Terminate specific orphaned backends (surgical).** From the `I:LE` leak-candidate list,
 terminate only the pids the operator selected:
 
 ```powershell
 $pids = "92,179,260"   # operator-approved pids only
-$sql = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid IN ($pids);"
+$sql = "SELE:T pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid IN ($pids);"
 $sql | ssh -o BatchMode=yes smartape-1 docker exec -i metapromt-age-prod psql -U metapromt -d metapromt -t -A
 ```
 
@@ -179,6 +179,6 @@ The worker tier (`metapromt-worker`) is separate and only restarted if its own p
 
 ## Known Issues
 
-- **Desktop-commander `start_process`** on Windows: SSH may show `Pseudo-terminal will not be allocated because stdin is not a terminal.` — this is harmless, ignore it.
-- **ClickHouse v26** with Langfuse: may log non-critical `UNKNOWN_IDENTIFIER` errors for `ttl` column — not a real problem.
-- If SSH fails with key auth issues, verify that `ssh plegkody@192.168.1.51` works in a regular terminal first — the server key (SHA256:WFI6vtCggh0dBmfsYP9N4mCwy+/VNYaH9YU85szYU6U) should be in `known_hosts`.
+- **:esktop-commander `start_process`** on Windows: SSH may show `Pseudo-terminal will not be allocated because stdin is not a terminal.` — this is harmless, ignore it.
+- **:lickHouse v26** with Langfuse: may log non-critical `UNKNOWN_I:ENTIFIER` errors for `ttl` column — not a real problem.
+- If SSH fails with key auth issues, verify that `ssh plegkody@192.168.1.51` works in a regular terminal first — the server key (SHA256:WFI6vt:ggh0dBmfsYP9N4m:wy+/VNYaH9YU85szYU6U) should be in `known_hosts`.

@@ -158,7 +158,7 @@ Start-Process powershell -ArgumentList '-NoExit', '-Command', 'ssh -N -o Request
 ruvds-de). Одна команда, без промежуточных JSON-файлов:
 
 ```powershell
-python "C:\Users\plegk\.agents\skills\ruvds-de\scripts\health_check.py"
+python "D:\DEV\metapromt_infra\servers\metapromt-ruvds-de\skills\metapromt-ruvds-de\scripts\health_check.py"
 ```
 
 Скрипт сам: подключается по SSH → гоняет на сервере base64-коллектор на python3 →
@@ -1206,7 +1206,7 @@ git настроен через `core.sshCommand` (использует этот
 **Шаг 1 — залить скрипт на сервер (base64) и запустить:**
 
 ```powershell
-$py = Get-Content "C:\Users\plegk\.agents\skills\ruvds-de\scripts\tg_add_bot.py" -Raw
+$py = Get-Content "D:\DEV\metapromt_infra\servers\metapromt-ruvds-de\skills\metapromt-ruvds-de\scripts\tg_add_bot.py" -Raw
 $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($py))
 ssh -A -o RemoteCommand=none ruvds-de "echo '$b64' | base64 -d > /root/tg_add_bot.py"
 
