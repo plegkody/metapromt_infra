@@ -86,3 +86,13 @@ NOT be added here; they belong to their own direction/infrastructure repo.
 3. Verify access with `python tools/ssh.py <alias> --check` and a harmless
    command.
 4. Record the onboarding in that server card's change log.
+
+## Documentation Commits (Mandatory)
+
+- **Every document change MUST be committed.** Any created or modified document
+  in this repository - `servers/<alias>/docs/**`, `server.md`, `skills/**`,
+  `AGENTS.md`, scripts and any other Markdown/doc - must be committed in the
+  same session. Never leave document changes as uncommitted working-tree changes.
+- Documentation-only commits are expected and normal (there is nothing to test);
+  create them without waiting to be asked, and report the commit hash to the
+  operator.
