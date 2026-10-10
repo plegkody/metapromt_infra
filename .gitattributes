@@ -1,0 +1,3 @@
+# Normalize line endings across platforms. Force LF so that shell scripts and
+# systemd units checked out on Linux servers run correctly.
+* text=auto eol=lf

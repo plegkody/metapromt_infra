@@ -1,0 +1,11 @@
+[Unit]
+Description=Developer SSH IP whitelist (ipset + iptables) bypass for ISPmanager DDoS
+After=ispmanager-ddos.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/ispmgr-dev-whitelist-setup.sh
+
+[Install]
+WantedBy=multi-user.target
