@@ -40,14 +40,16 @@ NOT be added here; they belong to their own direction/infrastructure repo.
 
 ## Skills Placement (Mandatory)
 
-- **Company-wide skill** (can apply to any server of the company, e.g.
-  monitoring) → `skills/<name>/`.
-- **Company skill, not tied to a single server** → `skills/<name>/`.
+- **Generic, organization-neutral skill** (applies to any server/direction, e.g.
+  monitoring) → keep it **global** (`~/.agents/skills/<name>/`), parameterized via
+  the registry — never hardcode a server. Example: `server-monitor`.
+- **Company-wide skill** (spans several servers of the organization) → `skills/<name>/`.
 - **Server-specific skill** (applies to exactly one server) →
   `servers/<alias>/skills/<name>/`.
-- Moved global skills leave a thin **stub** in the original global skill root
-  (`~/.agents/skills` or `~/.config/opencode/skill`) that only redirects to the
-  real skill in this repo; the authoritative content is maintained **here**.
+- These project skill directories are loaded directly via `skills.paths` in
+  `~/.config/opencode/opencode.jsonc`; when you add a new `servers/<alias>/skills/`
+  directory, add its path there too. No redirect stubs are needed.
+- Skills that belong to **other directions** (PLEGKODY) are not kept here.
 
 ## Secrets & Environment Files (Mandatory)
 

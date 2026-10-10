@@ -38,30 +38,29 @@
   из platform удалён и закоммичен (`9ea1c0f0`, 34 файла); импорт лежит во
   временной папке `_incoming_platform_docs/`.
 - Коммит репозитория: `6edc13c` (68 файлов). Тесты `python -m unittest` — 42 OK.
+- Доки разложены: `servers/metapromt-ruvds-de/docs/`,
+  `servers/metapromt-vm-ru-1/docs/`, `servers/metapromt-prod-test/docs/`, общий
+  `docs/` (briefing). Обезличенные локальные доки (`dev_local`,
+  `local_dev_compose`) **оставлены в platform** (generic, не привязаны к
+  организации/серверу); временная папка `_incoming_platform_docs/` удалена.
+- Навыки грузятся напрямую через `skills.paths` (redirect-stub-ы удалены);
+  `metapromt-monitor` переделан в **глобальный** компани-агностичный
+  `server-monitor`.
+- Ссылки в platform на серверные доки поправлены
+  (→ `metapromt_infra: servers/<alias>/docs/...`), ключи `{{prod.*}}` →
+  `{{metapromt-prod.*}}`; закоммичено (`423b56bf`, 19 файлов).
 
 **Осталось (отдельная работа):**
 
-
-1. **Раскидать перенесённые доки** из `_incoming_platform_docs/` по серверам:
-   - `ruvds_de_security_audit.md`, `lightlm_devops_guide.md`,
-     `litellm_*_migration_guide.md` → `servers/metapromt-ruvds-de/docs/`
-     (или `metapromt-old-prod` — уточнить принадлежность по содержимому).
-   - `metapromt_vm_ru_1/*` → `servers/metapromt-old-prod/docs/`.
-   - `prod_test_vm/*` → `servers/metapromt-prod-test/docs/` (карточку создать).
-   - `dev_local/*`, `local_dev_compose/*` → обобществлённые локальные доки
-     (обезличенные) — решить: сюда в `docs/` или оставить в platform.
-   - `platform_infra_briefing_ru.md/.docx` → распределить/обезличить.
-   - После раскладки — удалить временную папку `_incoming_platform_docs/`.
-2. **Завести карточки** для `metapromt-prod-test`, `metapromt-old-prod` при
-   необходимости; перенести `servers/metapromt-smartape-1/docs/*` ссылки.
-3. **Проверить/обновить ссылки** в platform-репозитории, которые указывали на
-   `docs/infra/...` (правила `.cursor/rules`, `AGENTS.md`, скрипты) — они должны
-   ссылаться на этот репозиторий или на обезличенные доки.
-4. **LiteLLM как компонент:** решить, выносить ли `metapromt-litellm-*` на
-   уровень `skills/` (если LiteLLM появится на нескольких серверах).
-5. **PNG/секрет-артефакты:** проверить, что среди перенесённых доков нет
-   реальных секретов (`.env` перенесены как git-ignored; проверить прочее).
-6. Проработать правило именования серверов на уровне глобального `AGENTS.md`.
+1. **Внутренние ссылки** внутри перенесённых доков (`docs/infra/...` в
+   `servers/*/docs/*.md`) привести к новым путям/относительным ссылкам.
+2. **Секреты в перенесённых файлах:**
+   `servers/metapromt-vm-ru-1/docs/server_files/**/.env` — git-ignored (не
+   коммитятся); проверить, что лишнего нет.
+3. **`metapromt-prod-test`:** заполнить `secrets/metapromt-prod-test.env` при
+   необходимости.
+4. **LiteLLM как компонент:** при появлении на нескольких серверах — вынести
+   `metapromt-litellm-*` на уровень `skills/`.
 
 ---
 
