@@ -70,6 +70,7 @@ python tools/ssh.py smartape-1 "uptime"
 - План портов/контуров — `servers/metapromt-smartape-1/docs/contours_and_ports.md` (репо `metapromt_infra`).
 - Парольный SSH-доступ **оставлен включённым** (ключевой настроен; отключать — только по явному указанию).
 - **Файрвол UFW включён** (10.10.2026): `default deny incoming` / `allow outgoing`, `IPV6=yes`, `DEFAULT_FORWARD_POLICY=ACCEPT`; входящие `22/tcp` (rate-limit), `80/tcp`, `443/tcp`; автозапуск (`systemctl enable ufw`). Установлен **`fail2ban`** (jail `sshd`). sshd и nginx переведены на **IPv4-only** (`ssh.socket` без `[::]`, `sshd AddressFamily inet`, из nginx убран `listen [::]:80`). Скрипт применения — `scripts/firewall_setup.sh`; политика/обоснование/трекер — `docs/security.md`; ожидаемая политика — `servers.yaml` (`firewall:`).
+- **Разработчики** (10.10.2026, уровень «Разработчик», политика — `docs/team_access_policy.md`): пользователи `dgutman`, `presentstan` (ключи с `trendkey`), группа `metapromt-dev`; ACL на код/UI/env; ограниченный sudo (restart `metapromt-api`/`-test`, `reload nginx`, read-only docker); группы `systemd-journal`/`adm`; `psql`. Полный админ и создание пользователей — только `plegkody`.
 - Открытые пункты: `LITELLM_VIRTUAL_KEY` (обновляется через env-патч — см. раздел ниже); `psycopg[binary]` добавлен в `be/requirements.txt` platform-репозитория.
 
 ## Структура на сервере
