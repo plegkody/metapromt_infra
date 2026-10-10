@@ -82,12 +82,13 @@
 3. **§4** Docker Engine + Compose plugin.
 4. **§5** PostgreSQL + Apache AGE (порт 5455, localhost-only).
 5. **§6** Langfuse (self-hosted, Docker).
-6. **§7** Клонирование репозитория, backend (FastAPI, systemd), UI (React/Vite).
-7. Автодеплой после `git pull` (hook `post-merge`).
-8. **§8** n8n.
-9. **§9** Тестовый контур (перенос схемы на порты из `contours_and_ports.md`).
+6. **§7** Клонирование репозитория `metapromt_platform`.
+7. **§8** Backend (FastAPI, venv, systemd) + UI (React/Vite, §7.5) + автодеплой (§7.6).
+8. **§9–§10** Финальные проверки и post-deployment шпаргалка.
+9. **n8n** — отдельный шаг (в runbook раздела нет): поднять prod и test n8n.
+10. **Тестовый контур** — по `contours_and_ports.md` (изоляция портов).
 
-**§3 (WordPress) — пропускается.**
+WordPress (бывший §3), PHP-FPM и MariaDB **исключены** из runbook — на этом сервере не используются.
 
 ## 9. Правила ведения работы (обязательно)
 

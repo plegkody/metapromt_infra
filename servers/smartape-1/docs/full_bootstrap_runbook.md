@@ -8,8 +8,8 @@
 > `docs/infra/metapromt_vm_ru_1/...` (ссылки на исходный репозиторий).
 >
 > Проверить при прохождении:
-> - admin-panel (`admin.*`, Streamlit) удалён — шаги про него пропускать;
-> - это Ubuntu 26.04, а не 22.04 — сверить имена/версии пакетов (php-fpm, postgres, node);
+> - admin-panel (`admin.*`, Streamlit) и WordPress — не используются: соответствующие шаги исключены;
+> - это Ubuntu 26.04, а не 22.04 — сверить имена/версии пакетов (postgres, node, nginx);
 > - SSH: `ssh smartape-1` (алиас из `~/.ssh/config`) или `plegkody@metapromt.ru` после настройки DNS;
 > - до появления DNS-записей `metapromt.ru` публичные проверки nginx/certbot невозможны.
 
@@ -26,13 +26,15 @@
 | 0 | Подключение к VM и диагностика | [x] 10.10.2026 | — |
 | 1 | Базовые пакеты ОС | [ ] | — |
 | 2 | Nginx + Certbot | [ ] | [ ] |
-| 3 | (WordPress) — **пропускается** | — | — |
+| 3 | WordPress — исключён | — | — |
 | 4 | Docker Engine + Compose plugin | [ ] | — |
 | 5 | PostgreSQL + Apache AGE | [ ] | [ ] |
 | 6 | Langfuse (self-hosted) | [ ] | [ ] |
-| 7 | Репозитории + backend (FastAPI) + UI | [ ] | [ ] |
-| 8 | n8n | [ ] | [ ] |
-| 9 | Тестовый контур (изоляция портов) | — | [ ] |
+| 7 | Репозитории (clone) | [ ] | — |
+| 8 | Backend (FastAPI) + UI + автодеплой | [ ] | [ ] |
+| 9 | Финальные проверки / Post-Deployment (§9–§10) | [ ] | [ ] |
+| — | n8n (**вне runbook**, отдельный шаг) | [ ] | [ ] |
+| — | Тестовый контур (по `contours_and_ports.md`) | — | [ ] |
 
 См. также план контуров и портов: `contours_and_ports.md`.
 
@@ -124,33 +126,10 @@ systemctl status nginx --no-pager
 
 Референс-файл с комментарием: `docs/infra/metapromt_vm_ru_1/server_files/etc_nginx_sites_available/default`.
 
-## 3) (Опционально) WordPress multi-tenant: PHP-FPM + MariaDB
+## 3) WordPress — исключён
 
-Если на этой VM вам **нужен WordPress multi-tenant** (как в `docs/infra/metapromt_vm_ru_1/nginx_and_wp.md`), то понадобятся PHP-FPM и MariaDB.
-Если WordPress не используется — этот раздел пропускайте.
-
-### 3.1 Проверки “уже установлено?”
-
-```bash
-php-fpm8.1 -v || true
-systemctl status php8.1-fpm --no-pager || true
-
-mysql --version || true
-systemctl status mariadb --no-pager || true
-```
-
-### 3.2 Установка (если чего-то нет)
-
-```bash
-sudo apt -y install mariadb-server unzip curl
-sudo apt -y install php-fpm php-mysql php-curl php-gd php-xml php-mbstring php-zip php-intl php-imagick
-sudo systemctl enable --now mariadb
-sudo systemctl enable --now php8.1-fpm
-systemctl status mariadb --no-pager
-systemctl status php8.1-fpm --no-pager
-```
-
-Дальше настройку WordPress/Nginx делайте по `docs/infra/metapromt_vm_ru_1/nginx_and_wp.md`.
+WordPress на этом сервере не используется (контур `*.test-blog.metapromt.com` остаётся на `.com`,
+не мигрируем). Раздел с установкой PHP-FPM/MariaDB удалён как неактуальный.
 
 ## 4) Docker Engine + Docker Compose plugin (обязателен для Postgres/AGE и Langfuse)
 
@@ -1273,8 +1252,6 @@ server {
 
 ```bash
 systemctl status nginx --no-pager
-systemctl status mariadb --no-pager
-systemctl status php8.1-fpm --no-pager
 systemctl status docker --no-pager
 ```
 
