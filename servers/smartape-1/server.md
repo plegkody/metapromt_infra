@@ -6,6 +6,8 @@
 >
 > Реквизиты доступа: `secrets/smartape-1.env` (git-ignored); подключение — `ssh smartape-1 "..."`
 > (ключ `plegkody2`) или `python tools/ssh.py smartape-1 "..."` (пароль из env).
+>
+> Передача контекста для продолжения работ в другой сессии — `servers/smartape-1/HANDOFF.md`.
 
 ## 1. Общая информация
 
