@@ -23,14 +23,24 @@
 - Навыки LiteLLM `litellm-restart` / `litellm-spend` →
   `metapromt-litellm-restart` / `metapromt-litellm-spend` внутри
   `servers/metapromt-ruvds-de/skills/`.
-- Секреты вынесены в git-ignored `secrets/` (значения в чат не выводятся).
-- Перенесены `metapromt-smartape-1` (prod), `metapromt-vm-ru-1` (old_prod),
-  `metapromt-monitor`.
-- Глобальный реестр `servers.yaml`: префиксные ключи + `aliases` + `infra_repo`.
-- Глобальные навыки заменены тонкими stub-ами со ссылкой сюда.
-- `D:\DEV\platform\docs\infra\*` перенесён сюда (сначала во временную папку).
+- Секреты вынесены в git-ignored `secrets/` (значения в чат не выводятся);
+  из текста навыка ruvds-de убраны (master key, пароль БД, connection string).
+- Глобальные навыки `metapromt-smartape-1`, `metapromt-vm-ru-1`,
+  `metapromt-monitor` перенесены в репозиторий; в глобальных корнях оставлены
+  тонкие stub-отсылки. `ruvds-ru-my` (личный) не тронут.
+- Папка `servers/smartape-1` → `servers/metapromt-smartape-1` (+ ссылки);
+  `secrets/smartape-1.env` → `secrets/metapromt-smartape-1.env`.
+- Глобальный реестр `servers.yaml`: ключи `metapromt-prod`, `metapromt-prod-test`,
+  `metapromt-old-prod`, `metapromt-ruvds-de`, `plegkody-ruvds-ru-my` + `aliases`
+  + поле `infra_repo`. Обновлены `GLOSSARY.md`, глобальный `AGENTS.md`,
+  `deploy-ready-sessions`.
+- `D:\DEV\platform\docs\infra\*` перенесён сюда (проверено побайтно: 41 файл),
+  из platform удалён и закоммичен (`9ea1c0f0`, 34 файла); импорт лежит во
+  временной папке `_incoming_platform_docs/`.
+- Коммит репозитория: `6edc13c` (68 файлов). Тесты `python -m unittest` — 42 OK.
 
 **Осталось (отдельная работа):**
+
 
 1. **Раскидать перенесённые доки** из `_incoming_platform_docs/` по серверам:
    - `ruvds_de_security_audit.md`, `lightlm_devops_guide.md`,
