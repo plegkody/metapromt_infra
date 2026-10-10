@@ -4,33 +4,35 @@
 > После любого изменения на сервере — дополняй секцию «Журнал изменений» (дата/время, кто сделал,
 > под каким пользователем, что именно изменилось и что показали команды).
 >
-> Реквизиты доступа: `secrets/smartape-1.env` (git-ignored), работать через
-> `python tools/ssh.py smartape-1 "..."`.
+> Реквизиты доступа: `secrets/smartape-1.env` (git-ignored); подключение — `ssh smartape-1 "..."`
+> (ключ `plegkody2`) или `python tools/ssh.py smartape-1 "..."` (пароль из env).
 
 ## 1. Общая информация
 
 | Параметр | Значение |
 |---|---|
 | Алиас в репозитории | `smartape-1` |
-| Название | metapromt.ru |
+| Название / hostname | metapromt.ru |
+| Роль | **новый продуктивный** сервер MetaPromt (прежний прод metapromt.com → тестовый, сейчас недоступен) |
 | Имя VM у провайдера | metapromt-smartape-1 (VM id 95173) |
 | Провайдер | SmartApe (https://vps.smartape.net) |
-| IP-адрес | 91.219.151.244 (основной); 94.198.52.193 (доп.), 94.198.52.193/25 |
-| ОС | Ubuntu 26.04 (LTS) |
-| Конфигурация | 12 vCPU (Intel Xeon Gold) / 64 GB RAM / 500 GB NVMe (KVM) |
-| Занято на диске | ~35.8 GB из 500 GB (на момент создания 09.10.2026) |
+| IP-адрес | 91.219.151.244 (основной); 94.198.52.193 (доп.) |
+| ОС | Ubuntu 26.04 LTS; kernel 7.0.0-22-generic (x86_64) |
+| Конфигурация | 12 vCPU (Intel Xeon Gold) / 62 GiB RAM / 500 GB NVMe (KVM), swap 0 |
+| Диск | файловая система `/` — 493 GB всего, занято ~2.9 GB |
 | Тариф | Конфигуратор NVMe VPS (Intel Xeon Gold) — оплачен до 2027-01-09 |
 | Панель управления | VMmanager — https://vps.smartape.net |
 | Виртуальный диск | vm1833791 (Storage1 (DIR)) |
 | Сетевой интерфейс | ens3, MAC 52:54:00:12:6A:68 |
-| Временная зона | предполагается Europe/Moscow (уточнить) |
 
 ## 2. Доступ
 
 | Способ | Реквизиты |
 |---|---|
-| root по SSH | пароль в `secrets/smartape-1.env` (`SSH_PASSWORD`) — подключаться только через `python tools/ssh.py smartape-1 ...`, пароль в чат не выводить |
-| Ключевой вход | **не настроен** (на момент создания) |
+| Ключевой вход (основной) | `ssh smartape-1` → пользователь `plegkody` (ключ `~/.ssh/plegkody2` из `~/.ssh/config`). Алиас `smartape-1`: HostName 91.219.151.244, User plegkody, IdentityFile ~/.ssh/plegkody2, ForwardAgent yes |
+| Ключевой вход для root | тот же ключ в `/root/.ssh/authorized_keys` — `ssh root@91.219.151.244` |
+| Пароль по SSH (root) | пароль в `secrets/smartape-1.env` (`SSH_PASSWORD`) — подключаться только через `python tools/ssh.py smartape-1 ...`; **включён** (отключить только по явному указанию после проверки ключевого доступа) |
+| Пользователи | `plegkody` (uid 1000, в группе `sudo`, NOPASSWD), `root` |
 | Панель VMmanager | `VM_URL` / `VM_LOGIN` / `VM_PASSWORD` в `secrets/smartape-1.env` |
 
 ## 3. Сеть
@@ -40,19 +42,30 @@
 | ens3 | 91.219.151.244 (основной) | 255.255.255.0 | 91.219.151.254 |
 | ens3 | 94.198.52.193 (доп.) | 255.255.255.128 | 94.198.52.254 |
 
+DNS (план): `metapromt.ru` (apex), `portal.metapromt.ru`, `langfuse.metapromt.ru` → 91.219.151.244
+(+ опц. `n8n.metapromt.ru`, test-алиасы). WordPress `*.test-blog.metapromt.com` остаётся на `.com`.
+
 ## 4. Программное обеспечение
 
-Чистая установка Ubuntu 26.04; инвентаризация ПО **ещё не проводилась** (нет доступа на момент
-заведения карточки). Заполнить после первого подключения: версия ядра, установленные сервисы
-(nginx/apache, СУБД, Docker и т.п.), открытые порты, firewall.
+Инвентаризация (10.10.2026): чистый сервер Ubuntu 26.04 LTS.
+
+- Слушает только `sshd :22` (IPv4+IPv6) — больше публичных портов нет.
+- nginx, Docker, СУБД, PHP и т.п. — **не установлены** (стек ещё не развёрнут).
+- Развёртывание — по runbook: `servers/smartape-1/docs/full_bootstrap_runbook.md`
+  (адаптирован из `metapromt.com`).
 
 ## 5. Ограничения / риски
 
 - Новый рабочий сервер — после настройки доступ на запись должен быть ограничен.
-- Дополнительный IP (94.198.52.193) присутствует, но назначение не подтверждено.
+- Парольный SSH пока включён (осознанно, до завершения настройки ключевого доступа).
+- Публичные проверки nginx/certbot невозможны до появления DNS-записей `metapromt.ru`.
+- Дополнительный IP (94.198.52.193) присутствует, назначение не подтверждено.
 
 ## 6. Журнал изменений
 
 | Дата/время (MSK) | Кто | Пользователь | Что изменилось |
 |---|---|---|---|
-| 10.10.2026 ~14:30 | агент | локально (репо) | Заведён сервер `smartape-1` в структуре репозитория: созданы `servers/smartape-1/server.md` и `servers/smartape-1/env.example`; при отсутствии реального пароля файл `secrets/smartape-1.env` создан из шаблона (значения — заглушки). Подключение к серверу ещё не выполнялось. |
+| 10.10.2026 ~14:30 | агент | локально (репо) | Заведён сервер `smartape-1` в структуре репозитория: созданы `servers/smartape-1/server.md` и `servers/smartape-1/env.example`; при отсутствии реального пароля файл `secrets/smartape-1.env` создан из шаблона. |
+| 10.10.2026 ~15:10 | агент | root (пароль) | Настроен ключевой SSH-доступ: публичный ключ `plegkody2` добавлен в `/root/.ssh/authorized_keys`; создан пользователь `plegkody` (ключ в `/home/plegkody/.ssh/authorized_keys`, группа `sudo`, `/etc/sudoers.d/plegkody` NOPASSWD); парольная аутентификация оставлена включённой. Проверено: `ssh smartape-1` → `plegkody`, `sudo -n` работает; `ssh root@91.219.151.244` → `root`. |
+| 10.10.2026 ~15:15 | агент | plegkody | Инвентаризация: Ubuntu 26.04 LTS (kernel 7.0.0-22-generic), 12 vCPU / 62 GiB RAM / 500 GB (`/` занято 2.9 GB), swap нет; слушает только `sshd :22`. Приложения не установлены. |
+| 10.10.2026 ~15:20 | агент | локально (репо) | Создан глобальный навык `metapromt-smartape-1` (`~/.cursor/skills/metapromt-smartape-1/SKILL.md`). В проект перенесён и адаптирован runbook → `servers/smartape-1/docs/full_bootstrap_runbook.md`. Заведены локальные задачи (platform-tasks): bootstrap metapromt.ru, SSH-доступ, перенос runbook, DNS-записи. |
