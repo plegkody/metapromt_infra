@@ -65,7 +65,7 @@ PermissionError: [Errno 13] Permission denied: '.../be/data/<org_folder>'
 
 `be/data/` в checkout **оставляем** для seed/test fixtures и dev-артефактов; **runtime uploads на production не пишем туда**.
 
-> С 01.09.2026 org-файлы и org-бэкапы вынесены на отдельный HDD (`/srv/metapromt/storage`). Подробная раскладка: `docs/infra/metapromt_vm_ru_1/storage_layout.md`.
+> С 01.09.2026 org-файлы и org-бэкапы вынесены на отдельный HDD (`/srv/metapromt/storage`). Подробная раскладка: `metapromt_infra: servers/metapromt-vm-ru-1/docs/storage_layout.md`.
 
 ### Bootstrap (один раз на VM / при поднятии нового окружения)
 
@@ -335,6 +335,6 @@ SELECT version_num FROM <app_schema>.alembic_version LIMIT 1;
 
 ## См. также
 
-- `docs/infra/metapromt_vm_ru_1/postgres_age_setup.md` — `search_path` для AGE (`ALTER DATABASE ... SET search_path TO ...`).
+- `metapromt_infra: servers/metapromt-vm-ru-1/docs/postgres_age_setup.md` — `search_path` для AGE (`ALTER DATABASE ... SET search_path TO ...`).
 - `docs/dev/db_migrations_alembic.md` — общий workflow Alembic в проекте.
 - `scripts/deploy_after_pull.sh` — установка зависимостей, миграции, деплой UI, рестарт сервисов.

@@ -7,8 +7,7 @@ compatibility: opencode
 # Skill: metapromt-litellm-restart
 
 > **Canonical location:** `D:\DEV\metapromt_infra\servers\metapromt-ruvds-de\skills\metapromt-litellm-restart\`.
-> Moved here from the global skill root `~/.config/opencode/skill/litellm-restart` (global tree
-> keeps only a redirect stub). Connection parameters live in the git-ignored
+> Moved here from the global skill root `~/.config/opencode/skill/litellm-restart` (loaded directly via `skills.paths`). Connection parameters live in the git-ignored
 > `D:\DEV\metapromt_infra\secrets\metapromt-ruvds-de.env`.
 
 Check LiteLLM embedding health and error-log stats, and restart the LiteLLM

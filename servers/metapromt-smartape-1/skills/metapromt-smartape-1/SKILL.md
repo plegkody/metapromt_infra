@@ -7,8 +7,7 @@ compatibility: opencode
 # metapromt-smartape-1 — production server (key `metapromt-prod`, SmartApe)
 
 > **Canonical location:** `D:\DEV\metapromt_infra\servers\metapromt-smartape-1\`
-> (server card `server.md`, this skill, scripts). This skill is authoritative here; the global
-> skill root keeps only a redirect stub.
+> (server card `server.md`, this skill, scripts). Authoritative here; loaded directly via `skills.paths`.
 >
 > **Single source of truth for the address** is `C:\Users\plegk\.config\opencode\servers.yaml`
 > (key `metapromt-prod`). The `{{metapromt-prod.*}}` tokens below resolve there. Never hardcode a domain here.

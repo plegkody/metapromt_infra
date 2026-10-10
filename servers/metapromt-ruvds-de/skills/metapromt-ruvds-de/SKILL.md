@@ -7,8 +7,8 @@ compatibility: opencode
 # metapromt-ruvds-de — RUVDS Germany Server (LiteLLM)
 
 > **Canonical location:** `D:\DEV\metapromt_infra\servers\metapromt-ruvds-de\`
-> (server card `server.md`, this skill, scripts). This skill is authoritative here;
-> the global skill root keeps only a redirect stub.
+> (server card `server.md`, this skill, scripts). Authoritative here; loaded directly
+> via `skills.paths` in `~/.config/opencode/opencode.jsonc`.
 >
 > **Registry key:** `metapromt-ruvds-de` in `~/.config/opencode/servers.yaml`
 > (aliases: `ruvds-de`, `metapromt.ruvds-de`).

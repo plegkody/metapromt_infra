@@ -82,11 +82,11 @@ systemctl status nginx --no-pager
 Держите `/etc/nginx/sites-available/default` **минимальным** и не “привязывайте” к нему реальные домены.
 Причина: `certbot` может менять `default`, и домены начнут отдавать “Welcome to nginx”.
 
-Референс-файл с комментарием: `docs/infra/metapromt_vm_ru_1/server_files/etc_nginx_sites_available/default`.
+Референс-файл с комментарием: `metapromt_infra: servers/metapromt-vm-ru-1/docs/server_files/etc_nginx_sites_available/default`.
 
 ## 3) (Опционально) WordPress multi-tenant: PHP-FPM + MariaDB
 
-Если на этой VM вам **нужен WordPress multi-tenant** (как в `docs/infra/metapromt_vm_ru_1/nginx_and_wp.md`), то понадобятся PHP-FPM и MariaDB.
+Если на этой VM вам **нужен WordPress multi-tenant** (как в `metapromt_infra: servers/metapromt-vm-ru-1/docs/nginx_and_wp.md`), то понадобятся PHP-FPM и MariaDB.
 Если WordPress не используется — этот раздел пропускайте.
 
 ### 3.1 Проверки “уже установлено?”
@@ -110,7 +110,7 @@ systemctl status mariadb --no-pager
 systemctl status php8.1-fpm --no-pager
 ```
 
-Дальше настройку WordPress/Nginx делайте по `docs/infra/metapromt_vm_ru_1/nginx_and_wp.md`.
+Дальше настройку WordPress/Nginx делайте по `metapromt_infra: servers/metapromt-vm-ru-1/docs/nginx_and_wp.md`.
 
 ## 4) Docker Engine + Docker Compose plugin (обязателен для Postgres/AGE и Langfuse)
 
@@ -124,7 +124,7 @@ systemctl status docker --no-pager || true
 
 ### 3.2 Установка (если Docker отсутствует)
 
-Используйте шаги из `docs/infra/metapromt_vm_ru_1/postgres_age_setup.md` раздел “2) Установка Docker Engine + compose plugin”.
+Используйте шаги из `metapromt_infra: servers/metapromt-vm-ru-1/docs/postgres_age_setup.md` раздел “2) Установка Docker Engine + compose plugin”.
 
 После установки (или если Docker был установлен) убедитесь, что сервис запущен:
 
@@ -143,7 +143,7 @@ docker ps
 
 ## 5) PostgreSQL + Apache AGE (graph) — проверить/поставить
 
-Источник с детальными шагами: `docs/infra/metapromt_vm_ru_1/postgres_age_setup.md`.
+Источник с детальными шагами: `metapromt_infra: servers/metapromt-vm-ru-1/docs/postgres_age_setup.md`.
 
 ### 4.1 Быстрая проверка “уже поднято?”
 
@@ -194,7 +194,7 @@ docker exec -it metapromt-age sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 
 ### 4.2 Если контейнера нет — установка “с нуля”
 
-Выполните `docs/infra/metapromt_vm_ru_1/postgres_age_setup.md` разделы:
+Выполните `metapromt_infra: servers/metapromt-vm-ru-1/docs/postgres_age_setup.md` разделы:
 - “3) Подготовка директории и переменных окружения”
 - “4) docker-compose.yml (Postgres + Apache AGE)”
 - “5) Подключение и проверка, что Postgres живой”
@@ -208,7 +208,7 @@ docker exec -it metapromt-age sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 
 ### 4.3 (Опционально) pgvector в этом же Postgres
 
-Если вашему backend нужен `pgvector`, используйте `docs/infra/metapromt_vm_ru_1/postgres_age_setup.md` раздел “13) Установка pgvector”.
+Если вашему backend нужен `pgvector`, используйте `metapromt_infra: servers/metapromt-vm-ru-1/docs/postgres_age_setup.md` раздел “13) Установка pgvector”.
 
 ### 4.4 Доступ к Postgres/AGE “снаружи” (pgAdmin с Windows 11)
 
@@ -279,7 +279,7 @@ sudo ss -lntp | sed -n '1p;/\:5455 /p'
 
 ## 6) Langfuse (self-hosted) — поднять на VM в Docker
 
-Источник (локальная дока, адаптируем под VM): `docs/infra/dev_local/langfuse.md`.
+Источник (локальная дока, адаптируем под VM): `platform repo: metapromt_infra (infra repo) dev_local/langfuse.md`.
 
 ### 5.1 Подготовка директории
 
@@ -315,7 +315,7 @@ openssl rand -base64 32   # для NEXTAUTH_SECRET (и можно для SALT)
 openssl rand -hex 32      # для ENCRYPTION_KEY (64 hex-символа)
 ```
 
-Минимально важные переменные, которые **обязательно** должны быть заданы сильными значениями (точный список и смысл — в `docs/infra/dev_local/langfuse.md`):
+Минимально важные переменные, которые **обязательно** должны быть заданы сильными значениями (точный список и смысл — в `platform repo: metapromt_infra (infra repo) dev_local/langfuse.md`):
 - `POSTGRES_PASSWORD`
 - `NEXTAUTH_SECRET`
 - `SALT`
@@ -328,7 +328,7 @@ openssl rand -hex 32      # для ENCRYPTION_KEY (64 hex-символа)
 - `LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY` — то же, если batch export включён
 - `NEXTAUTH_URL`
 
-Шаблон с привязкой плейсхолдеров: `docs/infra/metapromt_vm_ru_1/server_files/srv/metapromt/langfuse/.env.example`.
+Шаблон с привязкой плейсхолдеров: `metapromt_infra: servers/metapromt-vm-ru-1/docs/server_files/srv/metapromt/langfuse/.env.example`.
 
 Рекомендуемое значение `NEXTAUTH_URL`, если Langfuse будет за Nginx:
 - `NEXTAUTH_URL=https://langfuse.metapromt.com`
@@ -492,7 +492,7 @@ docker exec langfuse-clickhouse-1 clickhouse-client -q 'SELECT count() FROM trac
 docker compose logs --tail=100 langfuse-web 2>&1 | grep -iE 'Failed to upload JSON to S3|signature|otel'
 ```
 
-Подробнее: `docs/infra/dev_local/langfuse.md` § «MinIO ↔ Langfuse S3».
+Подробнее: `platform repo: metapromt_infra (infra repo) dev_local/langfuse.md` § «MinIO ↔ Langfuse S3».
 
 ### 5.6 Публикация Langfuse через Nginx (рекомендуется)
 
@@ -768,7 +768,7 @@ git clone git@github.com:plegkody/metapromt_platform.git
 
 ## 8) Backend (FastAPI) — venv, зависимости, systemd, Nginx reverse proxy
 
-Подробные принципы reverse proxy и пример unit-файла: `docs/infra/metapromt_vm_ru_1/nginx_and_wp.md` (раздел “FastAPI”).
+Подробные принципы reverse proxy и пример unit-файла: `metapromt_infra: servers/metapromt-vm-ru-1/docs/nginx_and_wp.md` (раздел “FastAPI”).
 
 ### 7.1 Python и venv
 
@@ -799,7 +799,7 @@ python3.11 -m venv /srv/metapromt/repos/metapromt_platform/.venv
 
 Где эти переменные используются — см. правила `/.cursor/rules/dev_environment.mdc` и `/.cursor/rules/metapromt_com.mdc` (раздел LLM/Langfuse).
 
-Каноничная модель **прав на `be/.env`, пользователя `www-data` и Alembic** (почему API может работать, а миграции — нет): см. `docs/infra/metapromt_vm_ru_1/backend_env_permissions_and_migrations.md`.
+Каноничная модель **прав на `be/.env`, пользователя `www-data` и Alembic** (почему API может работать, а миграции — нет): см. `metapromt_infra: servers/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md`.
 
 >>>DONE
 ### 7.3 systemd unit для FastAPI
@@ -858,9 +858,9 @@ FILE_STORAGE_BASE_DIR="/srv/metapromt/storage/organizations"
 BACKUP_STORAGE_BASE_DIR="/srv/metapromt/storage/organizations"
 ```
 
-Проверка и чеклист деплоя: `docs/infra/metapromt_vm_ru_1/backend_env_permissions_and_migrations.md` (раздел **`FILE_STORAGE_BASE_DIR`**). После смены `.env` — `sudo systemctl restart metapromt-api metapromt-worker`.
+Проверка и чеклист деплоя: `metapromt_infra: servers/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md` (раздел **`FILE_STORAGE_BASE_DIR`**). После смены `.env` — `sudo systemctl restart metapromt-api metapromt-worker`.
 
-> Раскладка дисков (SSD vs HDD) и структура выделенного хранилища: `docs/infra/metapromt_vm_ru_1/storage_layout.md`.
+> Раскладка дисков (SSD vs HDD) и структура выделенного хранилища: `metapromt_infra: servers/metapromt-vm-ru-1/docs/storage_layout.md`.
 
 >>>DONE
 

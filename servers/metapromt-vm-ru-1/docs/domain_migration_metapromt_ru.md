@@ -236,9 +236,9 @@ Langfuse (NextAuth) использует `NEXTAUTH_URL` для редирект�
 
 Это места, где `metapromt.com` явно встречается в текущем репозитории и может служить “шаблоном” для `.ru`:
 
-- Runbook и Nginx примеры: `docs/infra/metapromt_vm_ru_1/full_bootstrap_runbook.md`, `docs/infra/metapromt_vm_ru_1/nginx_and_wp.md`
-- Пример prod vhost портала: `docs/infra/metapromt_vm_ru_1/server_files/etc_nginx_sites_available/portal.metapromt.com`
-- Langfuse env template: `docs/infra/metapromt_vm_ru_1/server_files/srv/metapromt/langfuse/.env.example` (переменная `NEXTAUTH_URL`)
+- Runbook и Nginx примеры: `metapromt_infra: servers/metapromt-vm-ru-1/docs/full_bootstrap_runbook.md`, `metapromt_infra: servers/metapromt-vm-ru-1/docs/nginx_and_wp.md`
+- Пример prod vhost портала: `metapromt_infra: servers/metapromt-vm-ru-1/docs/server_files/etc_nginx_sites_available/portal.metapromt.com`
+- Langfuse env template: `metapromt_infra: servers/metapromt-vm-ru-1/docs/server_files/srv/metapromt/langfuse/.env.example` (переменная `NEXTAUTH_URL`)
 - Деплой UI: `scripts/deploy_after_pull.sh` (дефолтный `UI_DEPLOY_DIR`)
 - Архитектурное правило UI: `.cursor/rules/ui-architecture.mdc` (упоминание “shared portal domain”)
 

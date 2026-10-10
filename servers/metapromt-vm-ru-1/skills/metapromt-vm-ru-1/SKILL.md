@@ -7,7 +7,7 @@ compatibility: opencode
 # metapromt-vm-ru-1 — LEGACY former production server (`metapromt-old-prod`)
 
 > **Canonical location:** `D:\DEV\metapromt_infra\servers\metapromt-vm-ru-1\`.
-> The global skill root keeps only a redirect stub.
+> Loaded directly via `skills.paths` in `~/.config/opencode/opencode.jsonc`.
 >
 > **This server is no longer production.** The former production VM (the `.com` host, logical key
 > `metapromt-old-prod`) is now the test server and is currently unreachable after a hosting incident.

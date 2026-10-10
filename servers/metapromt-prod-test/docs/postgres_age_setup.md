@@ -2,7 +2,7 @@
 
 Ниже — практичная пошаговая инструкция, как поднять **PostgreSQL в Docker** и сразу получить **Apache AGE** (graph extension для Postgres).
 
-Контекст по этой VM (см. `docs/infra/prod_test_vm/nginx_and_wp.md`):
+Контекст по этой VM (см. `metapromt_infra: servers/metapromt-prod-test/docs/nginx_and_wp.md`):
 - VM: **Ubuntu 22.04**
 - Nginx используется как edge reverse proxy, сервисы обычно живут на `127.0.0.1:<port>` и наружу не торчат
 

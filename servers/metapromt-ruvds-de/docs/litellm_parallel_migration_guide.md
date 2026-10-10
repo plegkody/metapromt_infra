@@ -9,7 +9,7 @@
 > Сервер: `ruvds-de` (`ruvds-f1bet`, `195.133.94.48`). Текущая версия LiteLLM — `1.81.1`
 > (образ `ghcr.io/berriai/litellm:rollback-local`).
 >
-> **Связанный документ:** `docs/infra/litellm_upgrade_migration_guide.md` — описывает
+> **Связанный документ:** `metapromt_infra: servers/metapromt-ruvds-de/docs/litellm_upgrade_migration_guide.md` — описывает
 > *in-place* обновление (замена тега образа на той же базе). Настоящий документ описывает
 > **другую** стратегию — *параллельную* (side-by-side / blue-green), которую и запросил
 > оператор. Документы дополняют друг друга; инвентаризация и карта данных совпадают.

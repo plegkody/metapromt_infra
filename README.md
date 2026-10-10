@@ -44,8 +44,9 @@ metapromt_infra/
   `metapromt-` (MetaPromt) or `plegkody-` (personal/PLEGKODY). This repo holds
   only **MetaPromt** infrastructure.
 * Company-wide skills live in `skills/`; single-server skills live in
-  `servers/<alias>/skills/`. Moved global skills leave a thin redirect stub in
-  the original global skill root.
+  `servers/<alias>/skills/`; generic, organization-neutral skills stay global
+  (`~/.agents/skills/`). These project dirs are loaded via `skills.paths` in
+  `~/.config/opencode/opencode.jsonc` (no redirect stubs).
 
 ### Why this split
 

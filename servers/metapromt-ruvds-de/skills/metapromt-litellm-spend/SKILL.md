@@ -7,8 +7,7 @@ compatibility: opencode
 # Skill: metapromt-litellm-spend
 
 > **Canonical location:** `D:\DEV\metapromt_infra\servers\metapromt-ruvds-de\skills\metapromt-litellm-spend\`.
-> Moved here from the global skill root `~/.config/opencode/skill/litellm-spend` (global tree
-> keeps only a redirect stub). Connection parameters (master key, DB) live in the git-ignored
+> Moved here from the global skill root `~/.config/opencode/skill/litellm-spend` (loaded directly via `skills.paths`). Connection parameters (master key, DB) live in the git-ignored
 > `D:\DEV\metapromt_infra\secrets\metapromt-ruvds-de.env`.
 
 Query LiteLLM spend/token costs from PostgreSQL via SSH, output formatted Excel
