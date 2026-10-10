@@ -50,6 +50,21 @@
 
 Публичные: только nginx `80`, `443` (и `22` ssh). Всё остальное — `127.0.0.1`.
 
+## Firewall (UFW)
+
+Хост-файрвол UFW **активен** и включается при загрузке. Правила — «как код»
+(`scripts/firewall_setup.sh`); ожидаемая политика — `servers.yaml` → `firewall:`
+(ключи `metapromt-prod` / `metapromt-prod-test`).
+
+- default `deny incoming` / `allow outgoing`;
+- разрешены входящие: `22/tcp` (rate-limit), `80/tcp`, `443/tcp`;
+- `IPV6=yes` (правила применяются и к IPv6), `DEFAULT_FORWARD_POLICY="ACCEPT"` (совместимость с Docker);
+- всё остальное закрыто.
+
+Дополнительно: `fail2ban` (jail `sshd`); sshd и nginx переведены на IPv4-only
+(`ssh.socket` без `[::]:22`, из nginx убран `listen [::]:80`).
+Подробности, обоснование и трекер задач — `docs/security.md`.
+
 ## Docker: изоляция контуров
 
 - **Разные compose-проекты** (`-p mp-prod`, `-p mp-test` или отдельные каталоги) → разные docker-сети

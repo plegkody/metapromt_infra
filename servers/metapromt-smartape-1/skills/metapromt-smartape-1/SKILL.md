@@ -69,6 +69,7 @@ python tools/ssh.py smartape-1 "uptime"
 - Стек поднят полностью; статус прохождения — таблица в runbook (все prod+test `[x]`).
 - План портов/контуров — `servers/metapromt-smartape-1/docs/contours_and_ports.md` (репо `metapromt_infra`).
 - Парольный SSH-доступ **оставлен включённым** (ключевой настроен; отключать — только по явному указанию).
+- **Файрвол UFW включён** (10.10.2026): `default deny incoming` / `allow outgoing`, `IPV6=yes`, `DEFAULT_FORWARD_POLICY=ACCEPT`; входящие `22/tcp` (rate-limit), `80/tcp`, `443/tcp`; автозапуск (`systemctl enable ufw`). Установлен **`fail2ban`** (jail `sshd`). sshd и nginx переведены на **IPv4-only** (`ssh.socket` без `[::]`, `sshd AddressFamily inet`, из nginx убран `listen [::]:80`). Скрипт применения — `scripts/firewall_setup.sh`; политика/обоснование/трекер — `docs/security.md`; ожидаемая политика — `servers.yaml` (`firewall:`).
 - Открытые пункты: `LITELLM_VIRTUAL_KEY` (обновляется через env-патч — см. раздел ниже); `psycopg[binary]` добавлен в `be/requirements.txt` platform-репозитория.
 
 ## Структура на сервере
@@ -137,9 +138,28 @@ python tools/ssh.py smartape-1 "uptime"
 ```powershell
 ssh smartape-1 "hostname; uname -a; uptime; free -h; df -h /"
 ssh smartape-1 "ss -tlnp"                      # какие порты слушают
+ssh smartape-1 "sudo ufw status verbose; systemctl is-enabled ufw; sudo fail2ban-client status sshd"   # файрвол/баны
 ssh smartape-1 "sudo systemctl status nginx --no-pager"
 ssh smartape-1 "sudo docker ps"
 ```
+
+### Диагностика «мигающего» SSH-подключения (то проходит, то таймаут)
+
+Вывод 10.10.2026: сначала проверять **серверную** сторону, а не клиента. Рецепт:
+
+```bash
+ssh smartape-1 "sudo ufw status verbose; command -v fail2ban-client && systemctl is-active fail2ban; sudo iptables -L -n | head; sudo nft list tables; sudo ss -tlnp | grep :22; sudo sshd -T | grep -Ei 'allowusers|permitrootlogin|passwordauthentication|maxstartups'"
+```
+
+- На `smartape-1` (10.10.2026): `ufw`/`fail2ban` отсутствуют, `iptables`/`nft` INPUT без правил
+  блокировки, `:22` без source-IP ограничений → сервер ничего не фильтрует.
+- **Внешняя проверка** (исключить whitelist провайдера) — с другого сервера, напр. Germany:
+  `ssh -o RemoteCommand=none ruvds-de "timeout 8 bash -c 'echo > /dev/tcp/91.219.151.244/22' && echo OPEN || echo BLOCKED"`
+  (`-o RemoteCommand=none` обязателен: у алиаса `ruvds-de` в `~/.ssh/config` задан `RemoteCommand`,
+  который конфликтует с командой в строке вызова).
+- Если TCP/22 открыт извне и на сервере нет фильтров, а сбои «мигают» — причина на стороне
+  клиента (интернет/VPN/прокси Hiddify), а не сервера. Подробно — `docs/ssh_connectivity_incident_2026-10-10.md`.
+
 
 ## Примечания
 

@@ -35,8 +35,11 @@
 | 9 | Финальные проверки / Post-Deployment (§9–§10) | [x] 10.10.2026 | [x] 10.10.2026 |
 | — | n8n (**вне runbook**, отдельный шаг) | [x] 10.10.2026 | [x] 10.10.2026 |
 | — | Тестовый контур (по `contours_and_ports.md`) | — | [x] 10.10.2026 |
+| — | Firewall (UFW) + fail2ban (**вне runbook**, host-level) | [x] 10.10.2026 | [x] 10.10.2026 |
 
 См. также план контуров и портов: `contours_and_ports.md`.
+Firewall: политика, обоснование и трекер — `docs/security.md`; скрипт применения —
+`scripts/firewall_setup.sh`.
 
 ---
 
