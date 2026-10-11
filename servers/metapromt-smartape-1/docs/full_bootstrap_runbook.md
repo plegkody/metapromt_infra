@@ -717,9 +717,54 @@ mkdir -p ~/.ssh
 chmod 700 ~/.ssh
 ```
 
-Если у вас **уже есть SSH-ключ на локальном компьютере** и он добавлен в GitHub (*Settings → SSH and GPG keys*), то есть два корректных варианта.
+##### Вариант 0 (рекомендуется для серверов): Deploy key (read-only) — автономный git pull
 
-##### Вариант A (рекомендуется): agent forwarding — без копирования приватного ключа на VM
+Сервер должен уметь `git pull` **сам**, без живого оператора и ssh-агента. Agent forwarding
+(Вариант A ниже) хрупок — ломается в cron/CI, при работе другого человека или после перезапуска
+агента — и менее безопасен (проброшенный агент даёт доступ к остальным ресурсам GitHub-аккаунта).
+Deploy key же привязан к **одному** репозиторию и только на **чтение**.
+
+На сервере заведите **свой ключ для каждого контура**. На `smartape-1` контуры живут на одном
+хосте, поэтому ключа два — для прод- и тест-чекаута:
+
+```bash
+# prod-чекаут
+ssh-keygen -t ed25519 -N '' -C "metapromt-deploy-prod@$(hostname)" -f ~/.ssh/metapromt_deploy_prod
+# test-чекаут
+ssh-keygen -t ed25519 -N '' -C "metapromt-deploy-test@$(hostname)" -f ~/.ssh/metapromt_deploy_test
+
+# публичные части — добавить в GitHub (см. ниже)
+cat ~/.ssh/metapromt_deploy_prod.pub
+cat ~/.ssh/metapromt_deploy_test.pub
+```
+
+Добавьте публичные ключи в GitHub как **Deploy keys** репозитория
+(`Settings → Deploy keys → Add deploy key`), **не** включая «Allow write access» (нужно только
+чтение). Каждый ключ добавляется **отдельно** — у репозитория может быть несколько deploy keys.
+
+Привяжите ключ к чекауту **per-checkout** (безопаснее глобального `~/.ssh/config`):
+
+```bash
+git -C /srv/metapromt/repos/<repo>      config core.sshCommand "ssh -i ~/.ssh/metapromt_deploy_prod"
+git -C /srv/metapromt/repos/<repo>_test config core.sshCommand "ssh -i ~/.ssh/metapromt_deploy_test"
+```
+
+Проверка (после добавления ключей в GitHub):
+
+```bash
+ssh -i ~/.ssh/metapromt_deploy_prod -o IdentitiesOnly=yes -T git@github.com
+# ожидаемо: Hi <аккаунт>! You've successfully authenticated, but GitHub does not provide shell access.
+```
+
+> **Переход без простоя.** Форма `core.sshCommand "ssh -i <key>"` **без** `IdentitiesOnly`
+> сохраняет fallback на ssh-агент (если он проброшен), поэтому до добавления ключа в GitHub
+> текущий `git pull` не ломается — он продолжает работать через агент, а после добавления ключа
+> начинает работать автономно.
+
+##### Вариант A (временный): agent forwarding — без копирования приватного ключа на VM
+
+> Не рекомендуется как постоянная схема (см. Вариант 0): зависит от живого оператора и его агента,
+> не работает для автодеплоя. Оставлен как быстрый временный способ до настройки deploy key.
 
 На локальном компьютере убедитесь, что ключ загружен в ssh-agent.
 

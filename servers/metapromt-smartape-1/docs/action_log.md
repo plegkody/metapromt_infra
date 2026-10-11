@@ -136,3 +136,26 @@ SSH-харденинг M3) будут добавляться сюда по ме�
   в юните + пояснение) и `docs/contours_and_ports.md` (раздел про оба backend-юнита).
 - Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §7.3; `docs/contours_and_ports.md`;
   задача **#134** (parent **#115**).
+
+## 11.10.2026 — deploy keys для автономного git pull (задача #144)
+
+### 11.10.2026 13:15 MSK — Генерация deploy keys (prod + test)
+- Актор / пользователь: агент; `plegkody` (`ssh metapromt-prod`).
+- Тип: изменение.
+- Контекст: после релиза 11.10 выяснилось, что `git pull` на сервере работал **только** за счёт
+  форвардинга SSH-агента — собственного приватного ключа у сервера нет, а постоянный канал
+  `metapromt-prod` агент не форвардит (нужен `-A`). Это хрупко (cron/CI/другой оператор/перезапуск
+  агента) и менее безопасно (проброшенный агент даёт доступ ко всему GitHub-аккаунту). Задача **#144**.
+- Действие:
+  - сгенерированы **отдельные** ed25519-ключи для прод- и тест-чекаута:
+    `~/.ssh/metapromt_deploy_prod`, `~/.ssh/metapromt_deploy_test` (private 600, `.pub` 644);
+  - в обоих чекаутах выставлен `core.sshCommand` на свой ключ — **без** `IdentitiesOnly`,
+    чтобы сохранить fallback на ssh-агент (переход не ломает текущий pull);
+  - проверки: `ssh -T git@github.com` (через агент) → `Hi plegkody!` (регрессии нет); прямой
+    `ssh -i ~/.ssh/metapromt_deploy_prod -o IdentitiesOnly=yes -T git@github.com` пока
+    `Permission denied (publickey)` — ключ ещё не добавлен в GitHub.
+- Результат: публичные ключи переданы оператору для добавления в GitHub как **Deploy keys**
+  (read-only). После добавления `git pull` работает автономно, без агента.
+- Провайжн: `docs/full_bootstrap_runbook.md` §7.0 — новый «Вариант 0 (рекомендуется): Deploy key»;
+  Вариант A (agent forwarding) понижен до временного.
+- Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §7.0; задача **#144**.
