@@ -159,3 +159,16 @@ SSH-харденинг M3) будут добавляться сюда по ме�
 - Провайжн: `docs/full_bootstrap_runbook.md` §7.0 — новый «Вариант 0 (рекомендуется): Deploy key»;
   Вариант A (agent forwarding) понижен до временного.
 - Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §7.0; задача **#144**.
+
+## 11.10.2026 — пул соединений к БД (задача #161)
+
+### 11.10.2026 ~22:00 MSK — Включение `POSTGRES_USE_CONNECTION_POOL` в провижне (значение задано; рестарт отложен)
+- Актор / пользователь: агент; `plegkody` (`ssh metapromt-prod`). Правка — только `be/.env` (git-ignored, на сервере).
+- Тип: изменение (значение зафиксировано; активация — рестартом).
+- Контекст: разбор рекомендации после инцидента **#115** (утечка дескрипторов). Пул соединений в `DatabasePostgres` — **opt-in** и исторически включался **только** через `scripts/worker_split.sh enable` (drop-in `split.conf`). Текущий прод — новый сервер в **COMBINED-режиме** (один процесс, нет `split.conf`, нет `metapromt-worker`) → пул никогда не включался; в `full_bootstrap_runbook.md` §7.2 переменная вообще отсутствовала. При пуле ВЫКЛ приложение открывает новое TCP-соединение на каждую операцию — это прямо усиливает класс сбоя #115 (упор в лимит дескрипторов) и приближает к `max_connections`.
+- Действие:
+  - в прод `be/.env` добавлен `POSTGRES_USE_CONNECTION_POOL=true` через `env_file_tool patch` (точечно; бэкап `.env.bak.<ts>`; значение `true` — не секрет);
+  - провайжн обновлён: `docs/full_bootstrap_runbook.md` §7.2 — переменная помечена **обязательной для production** (независимо от split/combined);
+  - правило проекта `AGENTS.md` (раздел «Concurrency & Process Architecture») — секция DB connection pool переписана на «**MANDATORY ON in production**».
+- Результат: значение задано, ключ присутствует в `.env` (count=1). **Активация требует рестарта** `metapromt-api` — отложена до явного подтверждения оператора. Проверка после рестарта: `/health` → ok, `/health/pool` → enabled (busy/idle в пределах max), в логе нет ошибок AGE (`prepared statement`).
+- Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §7.2; задача **#161**; связано #115.

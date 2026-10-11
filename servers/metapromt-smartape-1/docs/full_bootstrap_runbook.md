@@ -869,6 +869,15 @@ python3.11 -m venv /srv/metapromt/repos/metapromt_platform/.venv
 - `LANGFUSE_BASE_URL`
 - (и ключи Langfuse) `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`
 
+**Обязательно для production (независимо от режима split/combined):**
+- `POSTGRES_USE_CONNECTION_POOL=true` — пул соединений к БД. Должен быть **включён всегда**:
+  он ограничивает число соединений и не даёт процессу открывать **новое** TCP-соединение на
+  каждую операцию (иначе растут файловые дескрипторы — это прямо усиливает класс сбоя
+  инцидента [#115]). Размер — `POSTGRES_POOL_MAX` (по умолчанию 10); суммарно
+  `(web-воркеры + worker) × POSTGRES_POOL_MAX` держать ниже серверного `max_connections`.
+  Пул **не** привязан к web/worker split — включается всегда, отдельным параметром `.env`.
+  Реализация: `be/src/db/database_postgres.py`; статус — `GET /health/pool`.
+
 Где эти переменные используются — см. правила `/.cursor/rules/dev_environment.mdc` и `/.cursor/rules/metapromt_com.mdc` (раздел LLM/Langfuse).
 
 Каноничная модель **прав на `be/.env`, пользователя `www-data` и Alembic** (почему API может работать, а миграции — нет): см. `metapromt_infra: servers/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md`.
