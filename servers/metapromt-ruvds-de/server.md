@@ -52,10 +52,16 @@
 - Порт `4000`/`5432` наружу закрыты; `5432` разрешён только для `45.132.17.216` и docker-подсетей.
 - `--detailed_debug` держать выключенным (иначе json-лог растёт и забивает диск).
 - Контейнер `litellm-litellm-1` всегда `unhealthy` (в образе нет `curl`) — это норма.
+- **fail2ban банит IP за 401 на LiteLLM** (джейлы `nginx-liteLLM-401` / `nginx-liteLLM-admin`,
+  файл `/etc/fail2ban/jail.d/litellm.conf`). Доверенные IP, ходящие в LiteLLM, **обязаны** быть
+  в `ignoreip` (иначе неверный ключ = 401 = бан всего сервера на 7 дней): продукты/тест
+  `91.219.151.244` + `94.198.52.193`, plegkody `45.132.17.216`. Процедура и разбор инцидента —
+  `docs/fail2ban_litellm_whitelist.md`.
 
 ## 4. Документация
 
 - Аудит безопасности ruvds-de: `docs/ruvds_de_security_audit.md`.
+- Fail2ban / whitelist LiteLLM (`ignoreip`, unban, инцидент 11.10.2026): `docs/fail2ban_litellm_whitelist.md`.
 - LiteLLM/Platform DevOps: `docs/lightlm_devops_guide.md` (уточнить принадлежность при раскладке).
 - Миграции LiteLLM: `docs/litellm_*_migration_guide.md`.
 - Навык сервера (операции, диагностика, уроки): `skills/metapromt-ruvds-de/SKILL.md`.
@@ -73,3 +79,4 @@
 |---|---|---|---|
 | 10.10.2026 ~21:00 | агент | локально (репо) | Сервер заведён в метапромт-инфраструктуру: создана карточка `servers/metapromt-ruvds-de/server.md`, `env.example`; навык перенесён из глобального `ruvds-de` → `servers/metapromt-ruvds-de/skills/metapromt-ruvds-de/` (переименован в `metapromt-ruvds-de`); скрипты `health_check.py`, `tg_add_bot.py` перенесены. Секреты (LiteLLM master key, пароль БД) вынесены в git-ignored `secrets/metapromt-ruvds-de.env`, из текста навыка удалены. Навыки LiteLLM перенесены как `metapromt-litellm-restart` / `metapromt-litellm-spend`. В глобальном корне оставлены stub-ы-отсылки. |
 | 11.10.2026 ~11:30 | агент | root (read-only) | **Диагностика: 500 embeddings — это НЕ исчерпание файловых дескрипторов.** Собран срез: `fs.file-max` ≈ 9.2e18, `fs.nr_open` 1048576, `/proc/sys/fs/file-nr` allocated = **3552**; у процесса `litellm-litellm-1` открыто **~40 fd** (30 socket) при лимите **1048576/1048576**; `EMFILE`/`Too many open files` в логах — **0**; `ESTABLISHED` к `:443` — 2, `CLOSE_WAIT`/`TIME_WAIT` к `:443` — 0/0; Redis без `rejected`/`evicted`. Вывод: дескрипторы далеко не исчерпаны; 500 на `text-embedding-3-large` (`openai.APIConnectionError: Connection error`) — залипшее httpx-соединение старого образа `rollback-local` (канонический урок в навыке). Контейнер был рестартнут в 08:06 UTC (RestartCount=0) — после рестарта embeddings отдают `200`. **Изменений на сервере не вносилось** (только read-only + удалены временные `/tmp/diag*.sh`). |
+| 11.10.2026 ~21:45 | агент | root (правка конфига) | **Whitelist fail2ban для LiteLLM (новый сервер).** Продуктивный сервер (SmartApe, `91.219.151.244` + вторичный `94.198.52.193`) не был в `ignoreip` после переезда → запросы к LiteLLM с невалидным ключом (401) загнали IP хоста в бан на 7 дней (джейл `nginx-liteLLM-admin`); прод и тест-контур (один хост) потеряли доступ к `llm.codoproject.ru:443` — агенты не отвечали. Снят бан (`fail2ban-client set nginx-liteLLM-admin unbanip 91.219.151.244`), в оба джейла в `ignoreip` добавлены `91.219.151.244 94.198.52.193`, выполнен `fail2ban-client reload`. Проверено: с сервера `:443` — OPEN, `GET /v1/models` с прод-ключом → `200`. Бэкап конфига: `/etc/fail2ban/jail.d/litellm.conf.bak-<ts>`. Документ: `docs/fail2ban_litellm_whitelist.md`. |

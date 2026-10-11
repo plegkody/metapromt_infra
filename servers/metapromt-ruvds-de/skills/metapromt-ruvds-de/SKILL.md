@@ -646,6 +646,52 @@ ssh -A -o RemoteCommand=none ruvds-de "chmod -x /etc/network/if-up.d/ispmgrfw"
 не использовать (при добавлении правил через панель ISPmanager пересоздаст
 `/etc/ispiptable.conf` и может снова применить iptables в обход UFW).
 
+### Fail2ban: whitelist (ignoreip) для LiteLLM — ОБЯЗАТЕЛЬНО при переезде сервера
+
+Прокси LiteLLM защищён fail2ban-джейлами, которые **банят IP за HTTP 401**. Если наш
+сервер пришлёт неверный ключ и получит 401 — забанят весь IP сервера, и весь трафик к
+LiteLLM отвалится (агенты перестанут отвечать). Поэтому доверенные IP обязаны быть в
+`ignoreip`.
+
+Файл: `/etc/fail2ban/jail.d/litellm.conf`. Джейлы:
+
+| Jail | maxretry | bantime |
+|---|---|---|
+| `nginx-liteLLM-401` | 5 | 86400 (24 ч) |
+| `nginx-liteLLM-admin` | 3 | **604800 (7 дней)** |
+
+Текущий `ignoreip` (держать в актуальном виде при переезде на новый сервер):
+
+```
+ignoreip = 91.219.151.244 94.198.52.193 45.132.17.216 172.17.0.0/16 172.18.0.0/16 172.19.0.0/16 127.0.0.0/8
+```
+
+- `91.219.151.244` + `94.198.52.193` — продуктивный сервер MetaPromt (SmartApe); **на нём же
+  тест-контур**, оба выходят с одного IP → whitelist одного IP покрывает оба контура.
+- `45.132.17.216` — сервер PLEGKODY `ruvds-ru-py`.
+
+Добавить IP и применить:
+
+```bash
+cp /etc/fail2ban/jail.d/litellm.conf /etc/fail2ban/jail.d/litellm.conf.bak-$(date +%Y%m%d-%H%M%S)
+sed -i 's|^ignoreip = .*|ignoreip = <IPs...>|' /etc/fail2ban/jail.d/litellm.conf
+fail2ban-client reload
+for j in nginx-liteLLM-admin nginx-liteLLM-401; do echo "[$j]"; fail2ban-client get $j ignoreip; done
+```
+
+Разбанить IP (после инцидента):
+
+```bash
+fail2ban-client status nginx-liteLLM-admin          # кто забанен
+fail2ban-client set nginx-liteLLM-admin unbanip <IP>
+```
+
+**Урок (инцидент 11.10.2026):** новый сервер не был добавлен в `ignoreip` → невалидный ключ
+(401) забанил IP хоста на 7 дней → прод и тест потеряли доступ к `llm.codoproject.ru:443`
+(`connection refused`, при этом `:80` открыт). С рабочей станции `:443` отвечает — из-за
+этого возникает ложное «прод работает, тест нет»: падает общий IP хоста. Полный разбор и
+процедура: `docs/fail2ban_litellm_whitelist.md`.
+
 ### Отчёт по расходам (Spend Report)
 
 **ВАЖНО:** для любых отчётов по расходам (по ключу, команде, за всё время) — **сразу идти в БД**, минуя LiteLLM REST API. Эндпоинт `/global/spend/logs` отдаёт данные только за последние ~30 дней и непригоден для исторических отчётов. Единственный источник полных данных — таблица `LiteLLM_SpendLogs` в PostgreSQL.
