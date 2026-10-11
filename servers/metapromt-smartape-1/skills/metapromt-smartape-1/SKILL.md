@@ -173,6 +173,16 @@ ssh smartape-1 "sudo ufw status verbose; command -v fail2ban-client && systemctl
   `(Get-Content -Raw s.sh) -replace "`r","" | ssh -o ProxyJump=ruvds-de smartape-1 "bash -s"`.
   Иначе PowerShell подставит `$(...)` локально, а CRLF сломает строки на сервере
   (`$'\r': command not found`).
+- **Запись файла на сервер из PowerShell 5.1 — только через base64 (урок 11.10.2026).**
+  При вызове нативной программы (`ssh`) PowerShell **срезает внутренние двойные кавычки** в
+  аргументах. Поэтому `ssh host 'echo -e "[Service]\nLimitNOFILE=65536\n" | sudo tee f'`
+  молча пишет в файл мусор (`[Service]nLimitNOFILE=65536n` — `\n` и кавычки потеряны), а
+  `ssh host "grep \"Max open files\" f"` превращается в `grep Max open files f` и падает
+  (`grep: open: No such file`). Надёжный способ записать точный контент:
+  локально посчитать `[Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($content))`,
+  затем `ssh host 'echo <BASE64> | base64 -d | sudo tee <path>'` — кавычки/`\n`/`$` не проблема.
+  Для read-only проверок избегать внутренних `"` — писать шаблон без пробелов (`grep -i max.open`),
+  либо вынести в скрипт через stdin (см. пункт выше). Всегда перечитывать записанный файл (`cat`).
 
 
 ## Примечания
