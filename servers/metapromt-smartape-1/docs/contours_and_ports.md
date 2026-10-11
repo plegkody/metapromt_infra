@@ -75,6 +75,34 @@
 - Один общий `metapromt_platform` checkout; контур backend выбирается через отдельные `.env`
   и отдельные systemd-юниты (`metapromt-api` / `metapromt-api-test`).
 
+### LimitNOFILE для backend-юнитов (обязательно)
+
+Оба backend-юнита (`metapromt-api` и `metapromt-api-test`) ДОЛЖНЫ иметь лимит открытых
+дескрипторов `65536`. Дефолт systemd (`DefaultLimitNOFILE=1024:524288`) даёт **soft-лимит 1024**,
+которого не хватает: при накоплении/утечке открытых соединений (например, к LiteLLM) процесс
+упирается в 1024 fd и портал перестаёт отвечать (инцидент [#115], задача [#134]).
+
+Закрепляется drop-in'ом (идемпотентно, переживает пересборку и не трогает unit-файл):
+
+```bash
+for u in metapromt-api metapromt-api-test; do
+  sudo mkdir -p /etc/systemd/system/${u}.service.d
+  printf '[Service]\nLimitNOFILE=65536\n' | sudo tee /etc/systemd/system/${u}.service.d/limits.conf
+done
+sudo systemctl daemon-reload
+sudo systemctl restart metapromt-api metapromt-api-test
+```
+
+Проверка — soft/hard лимит у работающего процесса:
+
+```bash
+for u in metapromt-api metapromt-api-test; do
+  p=$(systemctl show $u -p MainPID --value)
+  printf '%s: ' "$u"; awk '/Max open files/{print $4, $5}' /proc/$p/limits
+done
+# ожидаемо: 65536 65536
+```
+
 ## Что проверить после развёртывания
 
 ```bash

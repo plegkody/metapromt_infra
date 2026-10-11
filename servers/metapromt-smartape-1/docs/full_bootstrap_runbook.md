@@ -853,11 +853,14 @@ EnvironmentFile=/srv/metapromt/repos/metapromt_platform/be/.env
 ExecStart=/srv/metapromt/repos/metapromt_platform/.venv/bin/uvicorn src.main:app --host 127.0.0.1 --port 8000
 Restart=always
 RestartSec=2
+LimitNOFILE=65536
 
 [Install]
 WantedBy=multi-user.target
 ```
 >>>DONE
+
+> **`LimitNOFILE=65536` — обязательно.** Дефолтный лимит systemd (`DefaultLimitNOFILE=1024:524288`) даёт **soft-лимит всего 1024** — слишком мало для backend: при утечке/накоплении открытых соединений (например, к LiteLLM) процесс упирается в 1024 дескриптора и портал перестаёт отвечать (инцидент [#115], задача [#134]). Тот же лимит закрепите в unit тест-контура `metapromt-api-test` (см. `docs/contours_and_ports.md`). Проверка после рестарта: `systemctl show metapromt-api -p LimitNOFILE` → `65536`; `awk '/Max open files/{print $4, $5}' /proc/$(systemctl show metapromt-api -p MainPID --value)/limits` → `65536 65536`.
 
 Подготовка прав на директории.
 

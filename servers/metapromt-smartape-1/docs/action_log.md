@@ -112,3 +112,27 @@
 
 Дальнейшие операции на сервере (аудит M1, при необходимости одно серверное изменение M4,
 SSH-харденинг M3) будут добавляться сюда по мере выполнения. «Тяжёлый» whitelist — не делаем.
+
+## 11.10.2026 — лимит дескрипторов backend (задача #134, parent #115)
+
+### 11.10.2026 11:03 MSK — Закрепление `LimitNOFILE=65536` (prod + test)
+- Актор / пользователь: агент; `plegkody` (`ssh smartape-1`, `sudo`).
+- Тип: изменение.
+- Контекст: инцидент **#115** — портал был недоступен из-за того, что backend упёрся в лимит
+  дескрипторов `1024` при утечке соединений к LiteLLM. Живой фикс на проде (drop-in + рестарт)
+  уже существовал, но не был зафиксирован в провайжене; тест-контур исправлен не был.
+- Действие:
+  - read-only проверка: `ls/cat /etc/systemd/system/<unit>.service.d/*.conf`,
+    `systemctl show <unit> -p LimitNOFILE`, `grep 'Max open files' /proc/<pid>/limits`;
+  - создан drop-in `/etc/systemd/system/metapromt-api-test.service.d/limits.conf`
+    (`[Service]` + `LimitNOFILE=65536`; prod-drop-in `metapromt-api.service.d/limits.conf` уже был);
+  - `systemctl daemon-reload` + `systemctl restart metapromt-api-test`.
+- Результат:
+  - prod `metapromt-api`: soft/hard `65536/65536` (было — drop-in уже стоял);
+  - test `metapromt-api-test`: **было** soft/hard `1024/524288` (дефолт systemd
+    `DefaultLimitNOFILE=1024:524288`) → **стало** `65536/65536`;
+  - `systemctl is-active` оба `active`; health `:8000` и `:8001` → `{"status":"ok"}`.
+- Репозиторий: провайжн обновлён — `docs/full_bootstrap_runbook.md` §7.3 (строка `LimitNOFILE=65536`
+  в юните + пояснение) и `docs/contours_and_ports.md` (раздел про оба backend-юнита).
+- Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §7.3; `docs/contours_and_ports.md`;
+  задача **#134** (parent **#115**).
