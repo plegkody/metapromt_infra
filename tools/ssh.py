@@ -8,12 +8,20 @@ printed, logged or echoed. This replaces the old single-server
 Usage:
     python tools/ssh.py <server> "uptime"       # run one remote command
     python tools/ssh.py <server> -c "df -h"     # command via explicit flag
+    python tools/ssh.py <server> --batch run.sh # run a local script over ONE connection
     python tools/ssh.py <server> --shell        # interactive shell
     python tools/ssh.py <server> --check        # show which env keys are present
     python tools/ssh.py --list                  # list known servers
 
 Quote the remote command when it contains spaces (shell-style): the command is
 passed to the remote shell verbatim. Flags may appear before or after <server>.
+
+Connection discipline: each invocation opens a new SSH connection. To avoid
+"storming" a server (UFW `limit`, fail2ban, MaxStartups -> false blocks; see the
+global rule "Remote Server Access -- Reuse, Don't Storm"), batch many operations
+into ONE invocation (``--batch`` runs a whole local script over a single session;
+``-c`` piped stdin works too). Use OpenSSH multiplexing
+(`ControlMaster`/`ControlPersist`) on clients that support it (Linux/macOS).
 """
 
 from __future__ import annotations
@@ -53,11 +61,8 @@ def connect(env: dict[str, str]):
     return client
 
 
-def run_command(client, command: str) -> int:
-    """Run a single remote command, streaming stdout/stderr; return exit code."""
-    chan = client.get_transport().open_session()
-    chan.exec_command(command)
-
+def _pump(chan) -> int:
+    """Stream a channel's stdout/stderr to the local streams; return exit code."""
     out = sys.stdout.buffer
     err = sys.stderr.buffer
 
@@ -83,6 +88,27 @@ def run_command(client, command: str) -> int:
             buf.flush()
 
     return chan.recv_exit_status()
+
+
+def run_command(client, command: str) -> int:
+    """Run a single remote command, streaming stdout/stderr; return exit code."""
+    chan = client.get_transport().open_session()
+    chan.exec_command(command)
+    return _pump(chan)
+
+
+def run_script(client, script_text: str) -> int:
+    """Run a local shell script remotely over ONE session (``bash -s``).
+
+    This is the batch path: many remote commands execute inside a single SSH
+    connection instead of one connection per command (see the global rule
+    "Remote Server Access -- Reuse, Don't Storm"). Output is streamed back.
+    """
+    chan = client.get_transport().open_session()
+    chan.exec_command("bash -s")
+    chan.sendall(script_text.encode("utf-8"))
+    chan.shutdown_write()
+    return _pump(chan)
 
 
 def interactive_shell(client) -> None:
@@ -144,6 +170,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--shell",
         action="store_true",
         help="open an interactive shell instead of running a command",
+    )
+    parser.add_argument(
+        "--batch",
+        metavar="SCRIPT",
+        help="run a local shell script on the server over a single connection (bash -s)",
     )
     parser.add_argument(
         "--check",
@@ -214,6 +245,19 @@ def main(argv: list[str] | None = None) -> int:
     except envlib.ServerEnvError as exc:
         print(str(exc), file=sys.stderr)
         return 1
+
+    if args.batch:
+        try:
+            with open(args.batch, "r", encoding="utf-8") as fh:
+                script_text = fh.read()
+        except OSError as exc:
+            print(f"Cannot read script: {exc}", file=sys.stderr)
+            return 1
+        client = connect(env)
+        try:
+            return run_script(client, script_text)
+        finally:
+            client.close()
 
     command = args.command_flag or args.command or ""
 

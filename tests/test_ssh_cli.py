@@ -82,6 +82,10 @@ class TestParser(SshCliTestBase):
         ns = sshcli.build_parser().parse_args(["--list"])
         self.assertTrue(ns.list)
 
+    def test_batch_flag(self):
+        ns = sshcli.build_parser().parse_args(["trendkey", "--batch", "run.sh"])
+        self.assertEqual(ns.batch, "run.sh")
+
 
 class TestOfflinePaths(SshCliTestBase):
     def test_list_reports_state(self):
@@ -125,6 +129,15 @@ class TestOfflinePaths(SshCliTestBase):
         code, _, err = run_cli(["trendkey"])
         self.assertEqual(code, 1)
         self.assertIn("Missing environment file", err)
+
+    def test_batch_missing_script_returns_1(self):
+        # A missing --batch script must fail before any SSH connection is opened.
+        self.make_server("trendkey")
+        self.write_secret("trendkey", "SSH_HOST=h\nSSH_USER=root\nSSH_PASSWORD=p\n")
+        missing = os.path.join(self.root, "nope.sh")
+        code, _, err = run_cli(["trendkey", "--batch", missing])
+        self.assertEqual(code, 1)
+        self.assertIn("Cannot read script", err)
 
 
 if __name__ == "__main__":
