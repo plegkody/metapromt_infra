@@ -164,9 +164,15 @@ ssh smartape-1 "sudo ufw status verbose; command -v fail2ban-client && systemctl
   внешней точки порт открыт — идти через немецкий сервер как jump-host:
   `ssh -o ProxyJump=ruvds-de -o BatchMode=yes smartape-1 "<cmd>"`. Причём серия быстрых SSH с
   доверенной машины сама провоцирует временную потерю `:22` (класс задачи #112) — делать паузы.
-  Учесть: `platform_tasks.py` жёстко вызывает `ssh <host>` и **не умеет инжектить ProxyJump**,
-  поэтому при недоступности прода его команды деградируют в локальный блокнот — повторить, когда
-  маршрут восстановится.
+  Инструменты, зовущие `ssh <host>` напрямую (в т.ч. `platform_tasks.py`), ProxyJump сами не
+  подставляют, НО `platform_tasks.py` читает env `PLATFORM_TASKS_SSH_OPTS` — его можно направить
+  через jump-host: `$env:PLATFORM_TASKS_SSH_OPTS="-o ProxyJump=ruvds-de"` (проверено 11.10.2026,
+  работает и для чтения, и для записи). Если jump-host тоже недоступен — работать в локальном блокноте.
+- **Многошаговая диагностика (проверено 11.10.2026):** команды со сложным экранированием (`$`,
+  кавычки, `awk`) НЕ собирать в одну строку — писать bash-скрипт локально и слать через stdin:
+  `(Get-Content -Raw s.sh) -replace "`r","" | ssh -o ProxyJump=ruvds-de smartape-1 "bash -s"`.
+  Иначе PowerShell подставит `$(...)` локально, а CRLF сломает строки на сервере
+  (`$'\r': command not found`).
 
 
 ## Примечания
