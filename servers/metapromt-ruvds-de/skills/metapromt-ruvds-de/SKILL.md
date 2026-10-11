@@ -831,6 +831,32 @@ ssh -o RequestTTY=no -o RemoteCommand=none ruvds-de "echo '$b64' | base64 -d > /
 - `rpm: 500` для wildcard-модели `*` — нет отдельных лимитов для embedding, что позволяет агенту (6-12 параллельных tool calls) быстро истощать работающие соединения
 - `--keepalive_timeout 75` в docker-compose регулирует входящие соединения, а не исходящий httpx pool
 
+#### Это НЕ исчерпание файловых дескрипторов (дифференциальная диагностика, 11.10.2026)
+
+Проверялось по вопросу «а не кончились ли на ruvds-de дескрипторы, как на SmartApe?». **Версия «кончились fd» опровергнута.** Срез на живом сервере (при embedding 500 `Connection error`):
+
+| Метрика | Значение | Вывод |
+|---|---|---|
+| `/proc/<litellm-pid>/fd` (открыто) | **~40** (30 socket + 6 pipe) | ничтожно мало |
+| `Max open files` у процесса LiteLLM | **1048576 / 1048576** | лимит огромный (Docker default) |
+| `/proc/sys/fs/file-nr` (allocated) | **3552** | вся ОС использует ~3.5k fd |
+| `EMFILE` / `Too many open files` в логах | **0** | нет |
+| `ESTABLISHED` к `:443` | **2** | единицы, не тысячи |
+| `CLOSE_WAIT` / `TIME_WAIT` к `:443` | **0 / 0** | нет залипших/незакрытых подключений |
+
+`ulimit -n` интерактивного root-шелла = `1024`, но это **шелл**, а не контейнер: контейнеру Docker задаёт `1048576` (`.HostConfig.Ulimits = null` → дефолт). «Кончиться» fd здесь не могут.
+
+Сама ошибка — **не** `OSError: [Errno 24] Too many open files`, а `openai.APIConnectionError: Connection error` на `text-embedding-3-large`: **залипшее соединение в httpx-пуле** старого образа (см. «Корневая причина» выше), а не нехватка fd. Рестарт контейнера лечит; после рестарта (11.10.2026 08:06 UTC) логи пошли `POST /v1/embeddings 200 OK`.
+
+Быстрая проверка (одной командой) перед тем как винить дескрипторы:
+```bash
+PID=$(docker inspect -f '{{.State.Pid}}' litellm-litellm-1); \
+echo "fds=$(ls /proc/$PID/fd | wc -l)"; grep -i 'open files' /proc/$PID/limits; \
+cat /proc/sys/fs/file-nr; \
+docker logs litellm-litellm-1 --tail 20000 2>&1 | grep -c 'Too many open files'
+```
+Если `fds` сильно меньше лимита и счётчик `Too many open files` = 0 — причина в пуле httpx, а не в дескрипторах.
+
 #### Диагностика
 
 ```powershell
