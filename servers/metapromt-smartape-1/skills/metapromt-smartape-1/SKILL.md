@@ -45,12 +45,32 @@ Host smartape-1
 
 ## Подключение
 
+> **По умолчанию — через SSH-канал (обязательно).** Чтобы не устраивать «шторм»
+> подключений (сервер отвечает блокировками UFW/fail2ban/MaxStartups на частые
+> новые SSH — задачи #112/#113), все команды идут через **один** постоянный канал.
+> Перед любой работой с сервером поднимите канал и используйте его имя
+> `metapromt-prod` (логический ключ реестра), а не прямой алиас:
+>
+> ```powershell
+> $CH = "C:\Users\plegk\.config\opencode\skill\ssh-channel\channel.py"
+> python $CH ensure metapromt-prod     # идемпотентно: поднят => no-op
+> ssh metapromt-prod "whoami; hostname"
+> ```
+>
+> Канал также публикует сервисные порты локально под тем же именем:
+> `metapromt-prod:15455` → Postgres prod (`5455`), `metapromt-prod:18000` → API prod
+> (`8000`). Прямой алиас `smartape-1` остаётся fallback (крайний случай).
+> Подробности и поля конфигурации (`servers.yaml` → `channel:`) — навык `ssh-channel`.
+
 ```powershell
-# Одиночная команда (ключевой вход, пользователь plegkody)
+# Каналом (предпочтительно):
+ssh metapromt-prod "whoami; hostname"
+
+# Прямой алиас (fallback, только если канал поднять нельзя):
 ssh smartape-1 "whoami; hostname"
 
 # Интерактивная сессия
-ssh smartape-1
+ssh metapromt-prod
 
 # Вход root по тому же ключу также включён
 ssh root@{{metapromt-prod.ip}} "whoami"

@@ -73,39 +73,46 @@ ssh -A -o RemoteCommand=none ruvds-de "hostname; docker ps"
 
 Файл: `C:\Windows\System32\drivers\etc\hosts` (требует прав администратора).
 
-## SSH-туннель — авто-поднятие в отдельном окне
+## SSH-канал / туннель (по умолчанию, глобальный навык `ssh-channel`)
 
-При загрузке навыка `ruvds-de` агент должен автоматически поднять SSH-туннель в отдельном окне PowerShell. Туннель пробрасывает порты сервера на локальную машину и остаётся висеть, пока оператор не закроет окно. Все локальные порты биндятся на `ruvdsde` (запись в hosts-файле `127.0.0.1 ruvdsde`).
-
-**Агент выполняет эту команду сразу при загрузке навыка** (если туннель ещё не поднят):
+Туннель к ruvds-de теперь поднимается **глобальным механизмом канала** (навык
+`ssh-channel`), а не разовым окном PowerShell. Канал — это **один** постоянный
+`ssh -N -L` процесс, через который идёт вся работа (SSH и сервисные порты);
+поднимается идемпотентно, состояние — в `~/.config/opencode/channels/`.
 
 ```powershell
-Start-Process powershell -ArgumentList '-NoExit', '-Command',
-  'Write-Host "SSH tunnel to ruvds-de" -ForegroundColor Green;
-   Write-Host "  LiteLLM UI : https://ruvdsde:8443/ui" -ForegroundColor Cyan;
-   Write-Host "  LiteLLM API: http://ruvdsde:4000" -ForegroundColor Cyan;
-   Write-Host "  n8n        : http://ruvdsde:5678" -ForegroundColor Cyan;
-   Write-Host "  Postgres   : ruvdsde:15432 -> server:5432" -ForegroundColor Cyan;
-   Write-Host "Close this window to stop the tunnel." -ForegroundColor DarkGray;
-   Write-Host "";
-   ssh -N -o RequestTTY=no -o RemoteCommand=none `
-     -L ruvdsde:8443:127.0.0.1:443 `
-     -L ruvdsde:4000:127.0.0.1:4000 `
-     -L ruvdsde:5678:127.0.0.1:5678 `
-     -L ruvdsde:15432:127.0.0.1:5432 `
-     ruvds-de'
+$CH = "C:\Users\plegk\.config\opencode\skill\ssh-channel\channel.py"
+python $CH ensure metapromt-ruvds-de       # идемпотентно: поднят => no-op
+python $CH status metapromt-ruvds-de       # порты/pid/статус
 ```
 
-**Проверка** — перед запуском агент проверяет, не висит ли уже туннель. ВАЖНО: НЕ
-проверять по ssh-процессу (`Get-Process` в PS 5.1 не отдаёт `.CommandLine`, а
-`health_check.py` спавнит разовый `ssh.exe ... ruvds-de ...` подпроцесс, который ложно
-срабатывает при параллельном запуске). Надёжный признак — **порты туннеля реально
-слушают на `127.0.0.1`**:
+После этого сервер доступен «как локальный» под именем `metapromt-ruvds-de`
+(логический ключ реестра; SSH-порт канала — `22024`):
+
 ```powershell
-$ports = 4000,8443,5678,15432
-$listening = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-             Where-Object { $_.LocalPort -in $ports -and $_.LocalAddress -eq '127.0.0.1' }
-if (-not $listening) { <# запустить туннель (managed-процесс, см. ниже) #> }
+ssh metapromt-ruvds-de "docker ps"          # SSH через канал (один TCP к серверу)
+```
+
+> Совместимость: старый hosts-алиас `ruvdsde` (запись `127.0.0.1 ruvdsde`) и
+> `metapromt-ruvds-de` резолвятся в один и тот же `127.0.0.1`, а канал
+> пробрасывает те же порты (`4000/8443/5678/15432`) — поэтому прежние ссылки
+> вида `http://ruvdsde:4000` продолжают работать через канал.
+
+### Что пробрасывается
+
+| Локальный порт | Серверный порт | Сервис | Доступ через |
+|---|---|---|---|
+| `8443` | `443` | Nginx HTTPS | `https://metapromt-ruvds-de:8443/ui` (или `ruvdsde:8443`, LiteLLM Admin UI) |
+| `4000` | `4000` | LiteLLM HTTP | `http://metapromt-ruvds-de:4000` (API напрямую) |
+| `5678` | `5678` | n8n | `http://metapromt-ruvds-de:5678` |
+| `15432` | `5432` | PostgreSQL | `metapromt-ruvds-de:15432` (pgAdmin / psql) |
+
+### Одноразовый туннель (fallback, если канал поднять нельзя)
+
+```powershell
+# Запускать только через desktop-commander_start_process (managed), НЕ через
+# агентский Start-Process — иначе терминал агента зависнет на handles.
+ssh -N -o RequestTTY=no -o RemoteCommand=none -L 8443:127.0.0.1:443 -L 4000:127.0.0.1:4000 -L 5678:127.0.0.1:5678 -L 15432:127.0.0.1:5432 ruvds-de
 ```
 
 ### Обязательно перед прогонами с реальными LLM (онбординг / eval / отладка агента)
@@ -113,43 +120,23 @@ if (-not $listening) { <# запустить туннель (managed-проце�
 Локальная среда разработки не достучается до LiteLLM напрямую: `https://llm.codoproject.ru:443`
 (195.133.94.48) блокируется на сетевом пути (порт 22/SSH работает, порт 443 — таймаут, при том что
 сам LiteLLM на сервере здоров). Поэтому любой прогон, которому нужны реальные LLM-вызовы, должен
-идти через SSH-туннель до LiteLLM на порту 4000 — через hosts-алиас `ruvdsde` (не по IP).
+идти через SSH-канал до LiteLLM на порту 4000 — через hosts-алиас `metapromt-ruvds-de`
+(совместимо: `ruvdsde` резолвится в тот же `127.0.0.1`), не по IP.
 
 **Порядок перед стартом прогона с LLM:**
 
-1. **Проверить, что туннель поднят** и LiteLLM отвечает через него (ожидается `401`):
+1. **Поднять канал** (идемпотентно; см. раздел «SSH-канал / туннель» выше):
    ```powershell
-   curl.exe -s -m 8 -o NUL -w "%{http_code}" http://ruvdsde:4000/health
+   python "C:\Users\plegk\.config\opencode\skill\ssh-channel\channel.py" ensure metapromt-ruvds-de
    ```
-2. **Если не `401` — поднять туннель** (см. раздел «SSH-туннель — авто-поднятие» выше), например:
+2. **Проверить, что LiteLLM отвечает через канал** (ожидается `401`):
    ```powershell
-   Start-Process -WindowStyle Hidden ssh -ArgumentList "-N","-o","ExitOnForwardFailure=yes","-o","ServerAliveInterval=30","-L","ruvdsde:4000:127.0.0.1:4000","ruvds-de"
+   curl.exe -s -m 8 -o NUL -w "%{http_code}" http://metapromt-ruvds-de:4000/health
    ```
-3. **Направить бэкенд на туннель**: при запуске uvicorn задать
-   `LITELLM_BASE_URL=http://ruvdsde:4000/v1` (иначе бэкенд возьмёт `https://llm.codoproject.ru/v1`
+3. **Направить бэкенд на канал**: при запуске uvicorn задать
+   `LITELLM_BASE_URL=http://metapromt-ruvds-de:4000/v1` (иначе бэкенд возьмёт `https://llm.codoproject.ru/v1`
    из `.env` и упадёт по таймауту).
-4. **Только после** подтверждения `401` на шаге 1 — запускать прогон с реальными LLM.
-
-### Что пробрасывается
-
-| Локальный порт | Серверный порт | Сервис | Доступ через |
-|---|---|---|---|
-| `8443` | `443` | Nginx HTTPS | `https://ruvdsde:8443/ui` (LiteLLM Admin UI) |
-| `4000` | `4000` | LiteLLM HTTP | `http://ruvdsde:4000` (API напрямую) |
-| `5678` | `5678` | n8n | `http://ruvdsde:5678` |
-| `15432` | `5432` | PostgreSQL | `ruvdsde:15432` (pgAdmin / psql) |
-
-### Ручной запуск (если агент не поднял)
-
-```powershell
-Start-Process powershell -ArgumentList '-NoExit', '-Command', 'ssh -N -o RequestTTY=no -o RemoteCommand=none -L ruvdsde:8443:127.0.0.1:443 -L ruvdsde:4000:127.0.0.1:4000 -L ruvdsde:5678:127.0.0.1:5678 -L ruvdsde:15432:127.0.0.1:5432 ruvds-de'
-```
-
-### Ручной запуск (упрощённый, только LiteLLM)
-
-```powershell
-Start-Process powershell -ArgumentList '-NoExit', '-Command', 'ssh -N -o RequestTTY=no -o RemoteCommand=none -L ruvdsde:8443:127.0.0.1:443 ruvds-de'
-```
+4. **Только после** подтверждения `401` на шаге 2 — запускать прогон с реальными LLM.
 
 ## Health Check (авто-диагностика сервера)
 

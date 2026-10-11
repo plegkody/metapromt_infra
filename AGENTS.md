@@ -78,6 +78,27 @@ NOT be added here; they belong to their own direction/infrastructure repo.
   changed (including command results or details useful to the next agent). Keep
   the description sections of the card up to date as facts evolve.
 
+## SSH Access — Use the Persistent Channel (Mandatory)
+
+All SSH work on a managed server goes through the **global `ssh-channel`
+skill** (one persistent tunnel per server, driven by the `channel:` block in the
+global registry `~/.config/opencode/servers.yaml`). This is what prevents the
+server-side connection-storm blocks (UFW `limit`, fail2ban, `MaxStartups`) that
+repeatedly broke access (tasks #112/#113). The channel publishes the server under
+its logical registry key (e.g. `metapromt-prod`) — use that name, not a
+per-command direct alias:
+
+```powershell
+python "C:\Users\plegk\.config\opencode\skill\ssh-channel\channel.py" ensure metapromt-prod
+ssh metapromt-prod "<command>"
+```
+
+When provisioning a new server, add a `channel:` block (`ssh_port`, `user`,
+`key`, `forwards`) to its entry in `servers.yaml`, then `channel.py ensure <key>`
+and (once, elevated) `channel.py install-hosts`. The direct alias stays the
+fallback of last resort. Full details live in the global `ssh-channel` skill and
+the global AGENTS.md "Remote Server Access" rule.
+
 ## Adding a New Server (Mandatory)
 
 1. Create `servers/<alias>/server.md` and `servers/<alias>/env.example`.
