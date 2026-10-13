@@ -991,6 +991,44 @@ plegkody@metapromt.ru:/srv/metapromt/repos/metapromt_platform/be$ curl -fsS "htt
 ```
 >>>DONE
 
+### 7.3.1 Разделение web/worker (split) — ОБЯЗАТЕЛЬНО для production и test
+
+Production и test **обязаны** работать в режиме **split** (web-tier обслуживает HTTP; worker-tier — фоновые producer-службы в единственном процессе). Combined-режим (один uvicorn) — единая точка отказа: рост памяти / блокировка event loop бьёт одновременно и по чату, и по агентам (инцидент #296). Режим управляется ОДНИМ скриптом; откат — `disable`.
+
+```bash
+cd /srv/metapromt/repos/metapromt_platform
+
+# PROD (по умолчанию: metapromt-api / metapromt-worker, порт 8000, --workers 3):
+scripts/worker_split.sh enable
+
+# TEST (свой repo/venv/env и СВОЙ порт 8001):
+API_SERVICE=metapromt-api-test WORKER_SERVICE=metapromt-worker-test \
+  REPO=/srv/metapromt/repos/metapromt_platform_test \
+  VENV=/srv/metapromt/repos/metapromt_platform_test/.venv \
+  ENVFILE=/srv/metapromt/repos/metapromt_platform_test/be/.env.test \
+  API_PORT=8001 scripts/worker_split.sh enable
+```
+
+Предпосылка (проверяется автоматически): `REALTIME_EVENT_BUS=postgres` в env контура — обязательно при `--workers > 1` (иначе realtime/SSE не доходит до клиентов).
+
+Проверка (для каждого контура):
+
+```bash
+systemctl is-active metapromt-worker metapromt-worker-test
+sudo journalctl -u metapromt-api      | grep "Background workers disabled"   # web: producer-службы выключены
+sudo journalctl -u metapromt-api-test | grep "Background workers disabled"
+sudo journalctl -u metapromt-worker      | grep "Background worker process started"
+sudo journalctl -u metapromt-worker-test | grep "Background worker process started"
+curl -fsS http://127.0.0.1:8000/health   # {"status":"ok"}  (prod)
+curl -fsS http://127.0.0.1:8001/health   # {"status":"ok"}  (test)
+```
+
+Почему это обязательный шаг: без split долгий агентский вызов / фоновая синхронизация блокируют web и «вешают» портал (см. `docs/dev/perf_nonblocking_background_and_worker_split.md`). Прежний прод работал в split (`metapromt_infra: servers/metapromt-vm-ru-1/docs/web_worker_split.md`); на новый сервер его не перенесли — регресс. Ресайклинг воркеров сознательно НЕ включается (его не было и в прежней конфигурации).
+
+Дизайн и детали: `metapromt_infra: servers/metapromt-vm-ru-1/docs/web_worker_split.md`, `docs/dev/perf_nonblocking_background_and_worker_split.md`. Задача: **#312**.
+
+>>>DONE 13.10.2026 (smartape-1, prod + test): split включён на ОБОИХ контурах скриптом `scripts/worker_split.sh` (скрипт обобщён параметрами `API_HOST`/`API_PORT`). Прод — 3 web-воркера + `metapromt-worker`; тест — 3 web-воркера + `metapromt-worker-test` (порт 8001). Проверено: `Background workers disabled` в web-логах, `Background worker process started` в worker-логах, `/health` = ok на обоих. До этого новый сервер был в combined-режиме (регресс относительно прежнего прода).
+
 ### 7.4 Nginx конфиг для `portal.metapromt.ru` → FastAPI
 
 Важно: `portal.metapromt.ru` в текущей схеме является **общим доменом портала для всех организаций**. UI не должен пытаться выводить организацию из hostname/subdomain; текущая организация определяется backend-аутентификацией и `me.org_id`.

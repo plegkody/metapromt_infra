@@ -172,3 +172,18 @@ SSH-харденинг M3) будут добавляться сюда по ме�
   - правило проекта `AGENTS.md` (раздел «Concurrency & Process Architecture») — секция DB connection pool переписана на «**MANDATORY ON in production**».
 - Результат: значение задано, ключ присутствует в `.env` (count=1). **Активация требует рестарта** `metapromt-api` — отложена до явного подтверждения оператора. Проверка после рестарта: `/health` → ok, `/health/pool` → enabled (busy/idle в пределах max), в логе нет ошибок AGE (`prepared statement`).
 - Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §7.2; задача **#161**; связано #115.
+
+## 13.10.2026 — web/worker split на prod + test (задача #312)
+
+### 13.10.2026 ~08:40 MSK — Включение split на обоих контурах (`worker_split.sh`)
+- Актор / пользователь: агент; `plegkody` (`ssh metapromt-prod`, sudo NOPASSWD).
+- Тип: изменение.
+- Контекст: инцидент **#296** (memory_guard выключил единственного агента из-за роста RSS единственного процесса uvicorn). Новый сервер был развёрнут в **COMBINED**-режиме (один процесс) — регресс относительно прежнего прода, где split работал (`metapromt_infra: servers/metapromt-vm-ru-1/docs/web_worker_split.md`). Задача **#312**.
+- Действие:
+  - скрипт `scripts/worker_split.sh` **обобщён** параметрами `API_HOST`/`API_PORT` (жёстко зашитый порт 8000 мешал тест-контуру на 8001); для запуска залит в `/tmp` (tracked-файл серверного чекаута НЕ правился — доедет штатно через коммит→pull);
+  - прод: `worker_split.sh enable` → drop-in `split.conf` (`ExecStart uvicorn ... --workers 3`, `RUN_BACKGROUND_WORKERS=false`, `POSTGRES_USE_CONNECTION_POOL=true`) + юнит `metapromt-worker` (enabled+started);
+  - тест: то же с `API_SERVICE=metapromt-api-test WORKER_SERVICE=metapromt-worker-test ... API_PORT=8001` → `metapromt-worker-test`;
+  - существующий drop-in `limits.conf` (LimitNOFILE=65536, #134) сохранён (drop-in-ы складываются).
+- Результат: `/health` ok на 8000 и 8001; web-логи «Background workers disabled in this process» (по каждому из 3 воркеров); worker-логи «Background worker process started»; `ss` слушает `127.0.0.1:8000`/`:8001`. Ресайклинг НЕ включался (его не было и в прежней конфигурации).
+- Провайжн: `docs/full_bootstrap_runbook.md` §7.3.1 (новый обязательный шаг для prod и test). Платформа: `docs/dev/contours_and_deployment.md` (v2), `docs/dev/perf_nonblocking_background_and_worker_split.md`.
+- Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §7.3.1; задачи **#296**, **#302**, **#312**.
