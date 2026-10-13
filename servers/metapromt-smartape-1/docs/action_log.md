@@ -187,3 +187,14 @@ SSH-харденинг M3) будут добавляться сюда по ме�
 - Результат: `/health` ok на 8000 и 8001; web-логи «Background workers disabled in this process» (по каждому из 3 воркеров); worker-логи «Background worker process started»; `ss` слушает `127.0.0.1:8000`/`:8001`. Ресайклинг НЕ включался (его не было и в прежней конфигурации).
 - Провайжн: `docs/full_bootstrap_runbook.md` §7.3.1 (новый обязательный шаг для prod и test). Платформа: `docs/dev/contours_and_deployment.md` (v2), `docs/dev/perf_nonblocking_background_and_worker_split.md`.
 - Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §7.3.1; задачи **#296**, **#302**, **#312**.
+
+## 13.10.2026 — анализ роста памяти: A/B арен (задача #296)
+
+### 13.10.2026 ~08:50 MSK — Эксперимент `MALLOC_ARENA_MAX=2` (A/B)
+- Актор / пользователь: агент; `plegkody` (`ssh metapromt-prod`, sudo).
+- Тип: изменение (временный эксперимент; откат — удаление drop-in).
+- Контекст: первый проход анализа роста RSS (задача **#296**). Ведущая гипотеза — фрагментация malloc-арен glibc (много потоков, дефолт до 8×12 арен); Python-уровневых утечек и роста fd не найдено, активность низкая.
+- Действие: созданы systemd drop-in `arenas.conf` (`Environment=MALLOC_ARENA_MAX=2`) для `metapromt-api` и `metapromt-worker` (каталог `.service.d` у worker создан — его не было); `daemon-reload` + рестарт обоих. **Тест-контур оставлен контролем** (дефолтные арены).
+- Результат: env обоих процессов содержит `MALLOC_ARENA_MAX=2`; `/health` = ok; запущен сэмплер `memwatch` (systemd transient, пишет per-unit/per-pid RSS раз в минуту в `/tmp/memwatch.log`).
+- Откат: удалить `/etc/systemd/system/metapromt-{api,worker}.service.d/arenas.conf`, `daemon-reload`, рестарт.
+- Ссылки: `server.md` §6; задача **#296**.
