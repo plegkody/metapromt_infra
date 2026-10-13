@@ -198,3 +198,17 @@ SSH-харденинг M3) будут добавляться сюда по ме�
 - Результат: env обоих процессов содержит `MALLOC_ARENA_MAX=2`; `/health` = ok; запущен сэмплер `memwatch` (systemd transient, пишет per-unit/per-pid RSS раз в минуту в `/tmp/memwatch.log`).
 - Откат: удалить `/etc/systemd/system/metapromt-{api,worker}.service.d/arenas.conf`, `daemon-reload`, рестарт.
 - Ссылки: `server.md` §6; задача **#296**.
+
+## 13.10.2026 — тест-контур: отключены синхронизации CS-Cart/RetailCRM (задача #296)
+
+### 13.10.2026 ~09:20 MSK — Очистка периодических заданий тест-контура
+- Актор / пользователь: агент; `plegkody` (docker exec в `metapromt-age-test`).
+- Тип: изменение (данные тест-контура).
+- Контекст: тест-контур гонял ежечасный CS-Cart-синк (падал — 3 успешных из 44 за 2 дня), создавал шум/нагрузку. Решение оператора: на тесте внешние синхронизации и интеграции не нужны.
+- Действие (схема `metapromt`, контейнер `metapromt-age-test`):
+  - удалены плановые run-ы **102** (wf 45 `cscart_catalog_sync`, daily) и **110** (wf 46 `cscart_stock_sync`, hourly) вместе с их step_runs (14 шт.);
+  - деактивированы периодические workflow org 2: **45, 46, 47, 48** (`is_active=false`);
+  - интеграции org 2 `cscart` (id 5) и `retailcrm` (id 6) — уже `active=false` (подтверждено).
+- Результат: `workflow_runs.status='scheduled'` на тесте = **0**; periodic workflows = false; интеграции = false.
+- Провайжн/навык: в навык `backup-import` добавлен §7 «Пост-импорт на тестовый контур — отключить плановые задания и интеграции» (со списком).
+- Ссылки: задача **#296**; навык `backup-import`.
