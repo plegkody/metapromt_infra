@@ -212,3 +212,18 @@ SSH-харденинг M3) будут добавляться сюда по ме�
 - Результат: `workflow_runs.status='scheduled'` на тесте = **0**; periodic workflows = false; интеграции = false.
 - Провайжн/навык: в навык `backup-import` добавлен §7 «Пост-импорт на тестовый контур — отключить плановые задания и интеграции» (со списком).
 - Ссылки: задача **#296**; навык `backup-import`.
+
+## 13.10.2026 — Nginx: проксирование внешних ссылок `/sharing/` и `/public/` (регресс; задача #328)
+
+### 13.10.2026 ~14:53 MSK — включение проксирования внешних ссылок (prod + test)
+- Актор / пользователь: агент; `plegkody` (sudo).
+- Тип: изменение (конфигурация nginx на сервере).
+- Контекст / инцидент: при создании демостенда МузZone публичная ссылка `portal.metapromt.ru/sharing/<token>` не работала — nginx отдавал HTML (SPA-fallback) вместо JSON («Unexpected token '<' … is not valid JSON»). Бэкенд напрямую (`127.0.0.1:8000/sharing/...`) отвечал корректным JSON.
+- Корневая причина: в vhost'ах `portal.metapromt.ru` (:8000, prod backend) и `portal.test.metapromt.ru` (:8001, test backend) в бэкенд проксировался **только** префикс `/api/`. Роутеры `sharing` и `public_chat` смонтированы в корне FastAPI (без `/api/v1`), поэтому `/sharing/…` и `/public/…` попадали в `location /` → `try_files … /index.html`. На прежнем проде `portal.metapromt.com` блоки `/sharing/` и `/public/` были настроены; при миграции на SmartApe (новый runbook проксировал только `/api/`) они потерялись — регресс.
+- Действие:
+  - в оба vhost добавлены `location ^~ /sharing/` и `location ^~ /public/` с `proxy_pass http://127.0.0.1:{8000|8001}` (buffering off, таймауты 3600s);
+  - добавлен `location = /widget.js` (CORS `*`) и `add_header Access-Control-Allow-Origin "*"` для `/assets/` — статика встроенного чат-виджета тянется сторонним сайтом (задача #447);
+  - бэкапы: `/etc/nginx/sites-available/portal.metapromt.ru.bak.<ts>` и `...portal.test.metapromt.ru.bak.<ts>`.
+- Проверка: `nginx -t` ok, `systemctl reload nginx`. `https://portal.metapromt.ru/sharing/<token>/resolve` → `200 application/json` (резолв демостенда «МузZone»); `https://portal.test.metapromt.ru/sharing/<token>/resolve` → `200 application/json` (`sandbox_access`). Публичные `/sharing/…` и `/public/…` теперь доходят до бэкенда.
+- Провайжн: `docs/full_bootstrap_runbook.md` §8 — добавлен обязательный шаг (проксирование `/sharing/` и `/public/`) и `>>>DONE`; таблица «Статус прохождения» дополнена строкой.
+- Ссылки: задача **#328**; связанные #447 (CORS виджета), #299 (чат-виджет).

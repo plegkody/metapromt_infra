@@ -32,6 +32,7 @@
 | 6 | Langfuse (self-hosted) | [x] 10.10.2026 | [x] 10.10.2026 |
 | 7 | Репозитории (clone) | [x] 10.10.2026 | — |
 | 8 | Backend (FastAPI) + UI + автодеплой | [x] 10.10.2026 | [x] 10.10.2026 |
+| — | Nginx: проксирование `/sharing/` + `/public/` (внешние ссылки) | [x] 13.10.2026 | [x] 13.10.2026 |
 | 9 | Финальные проверки / Post-Deployment (§9–§10) | [x] 10.10.2026 | [x] 10.10.2026 |
 | — | n8n (**вне runbook**, отдельный шаг) | [x] 10.10.2026 | [x] 10.10.2026 |
 | — | Тестовый контур (по `contours_and_ports.md`) | — | [x] 10.10.2026 |
@@ -1335,10 +1336,50 @@ server {
         proxy_send_timeout 300s;
     }
 
+    # ОБЯЗАТЕЛЬНО: гостевые внешние ссылки. Роутеры `sharing` и `public_chat`
+    # смонтированы в КОРНЕ FastAPI (без префикса /api/v1), поэтому их нужно
+    # проксировать явно — иначе сработает SPA-fallback (`try_files ... /index.html`),
+    # гостю вернётся HTML вместо JSON и браузер упадёт с «Unexpected token '<'».
+    # Ломает демостенды, ссылки на файлы, LMS-потоки, sandbox-access (всё через /sharing/).
+    location ^~ /sharing/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # ОБЯЗАТЕЛЬНО: гостевое API встроенных чат-виджетов (`public_chat`, корень).
+    location ^~ /public/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # Встроенный чат-виджет: `widget.js` — ES-модуль, его тянет сторонний сайт
+    # (cross-origin), ES-модулям нужен CORS. Задача #447.
+    location = /widget.js {
+        try_files $uri =404;
+        add_header Access-Control-Allow-Origin "*" always;
+    }
+
     location ^~ /assets/ {
         try_files $uri =404;
         expires 30d;
         add_header Cache-Control "public, max-age=2592000, immutable";
+        add_header Access-Control-Allow-Origin "*" always;
     }
 
     location / {
@@ -1347,7 +1388,18 @@ server {
 }
 ```
 
+> **ОБЯЗАТЕЛЬНЫЙ шаг (любой новый сервер / репровизн).** В конфиге
+> `portal.metapromt.ru` **и** `portal.test.metapromt.ru` ДОЛЖНЫ присутствовать
+> `location ^~ /sharing/` и `location ^~ /public/` (проксирование на бэкенд). Без них
+> SPA-fallback (`location /`) отдаёт гостю `index.html` вместо JSON, и **все внешние
+> ссылки** платформы (демостенды, ссылки на файлы, LMS-потоки, sandbox-access) молча
+> не работают. Backend-порт по контурам: prod → `127.0.0.1:8000`, test → `127.0.0.1:8001`.
+> Проверка: `curl -sD- https://portal.metapromt.ru/sharing/<token>/resolve` должен вернуть
+> `Content-Type: application/json` (а не `text/html`). Задача **#328**.
+
 Дальше — включение site, `nginx -t`, `systemctl reload nginx`, и выпуск сертификата — как в шагах выше.
+
+>>>DONE 13.10.2026 (smartape-1, prod + test): в vhost `portal.metapromt.ru` (:8000) и `portal.test.metapromt.ru` (:8001) добавлены `location ^~ /sharing/` и `location ^~ /public/` (проксирование на бэкенд), а также CORS для `widget.js` и `/assets/` (#447). Ранее проксировался только `/api/` — новый сервер унаследовал этот дефект (на прежнем проде `.com` `/sharing/` и `/public/` были настроены, при миграции на SmartApe потерялись). Проверено: `https://portal.metapromt.ru/sharing/<token>/resolve` и тот же путь на тесте → `200 application/json` (демостенд МузZone и sandbox-access резолвятся); публичный `/sharing/` и `/public/` доходят до бэкенда. Бэкапы vhost: `<file>.bak.<ts>`. Задача **#328**.
 
 >>>DONE 10.10.2026 (smartape-1, prod): backend (FastAPI) + UI + автодеплой развёрнуты.
 - **Python**: на Ubuntu 26.04 системный Python 3.14.4; venv создан `python3 -m venv` в `/srv/metapromt/repos/metapromt_platform/.venv`; `pip install -r be/requirements.txt` прошёл (psycopg2-binary и PyYAML собрались из исходников под cp314). Дополнительно установлен `psycopg[binary]` 3.3.6 (не в requirements): SQLAlchemy 2.1 по умолчанию использует драйвер psycopg (v3), и без него `alembic` падал с `ModuleNotFoundError: No module named 'psycopg'`. **Рекомендация: добавить `psycopg[binary]` в `be/requirements.txt`.**
