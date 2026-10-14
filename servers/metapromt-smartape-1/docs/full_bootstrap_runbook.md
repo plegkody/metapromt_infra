@@ -859,6 +859,28 @@ python3.11 -m venv /srv/metapromt/repos/metapromt_platform/.venv
 /srv/metapromt/repos/metapromt_platform/.venv/bin/pip install -r requirements.txt
 ```
 
+### 7.1.1 Браузер Playwright и системные библиотеки (для парсинга сайтов, crawl4ai)
+
+> **Обязательный шаг.** `pip install -r be/requirements.txt` ставит только Python-пакет
+> `playwright` (зависимость `crawl4ai`). Бинарник браузера и **системные** библиотеки, которые
+> он подгружает (`libnspr4`, `libnss3`, `libatk*`, `libgbm`, `libasound`, …), pip **не**
+> устанавливает. Без них `web_scrape` падает на каждой странице с
+> `TargetClosedError` / `error while loading shared libraries: libnspr4.so`.
+> На старом проде это ставилось вручную; на новом сервере шаг был пропущен — парсинг не работал.
+
+Установить браузер и системные зависимости (нужен `sudo`):
+
+```bash
+export PLAYWRIGHT_BROWSERS_PATH=/srv/metapromt/platform_data/playwright_browsers
+/srv/metapromt/repos/metapromt_platform/.venv/bin/python -m playwright install-deps chromium
+/srv/metapromt/repos/metapromt_platform/.venv/bin/python -m playwright install chromium
+```
+
+Начиная с текущей версии это делается автоматически: при деплое backend
+(`scripts/deploy_after_pull.sh`, группа `pip` / полный деплой) вызывается идемпотентный
+`scripts/install_playwright_browsers.sh` (см. §7.6). Каталог браузеров берётся из
+`PLAYWRIGHT_BROWSERS_PATH` в `be/.env`.
+
 ### 7.2 Переменные окружения backend
 
 Создайте `be/.env` на VM и задайте значения (без коммита в git).
@@ -1240,7 +1262,7 @@ git config core.hooksPath .githooks
 Что делает `scripts/deploy_after_pull.sh` (в зависимости от того, что изменилось):
 - определяет изменённые файлы через `git diff --name-only PREV_HEAD..HEAD` и группирует их;
 - при изменении `be/src/**` — перезапускает `metapromt-api` и `metapromt-worker` (в split-режиме);
-- при изменении `be/requirements.txt` — запускает `pip install -r be/requirements.txt`;
+- при изменении `be/requirements.txt` — запускает `pip install -r be/requirements.txt`, после него — `scripts/install_playwright_browsers.sh` (идемпотентно доустанавливает браузер Playwright и его системные библиотеки, см. §7.1.1);
 - при изменении `be/alembic/**` — запускает `alembic upgrade heads`;
 - при изменении UI — `npm ci` (если менялись зависимости) + `npm run build` +
   `sudo rsync -a --delete ui/dist/ /var/www/portal.metapromt.ru/`;

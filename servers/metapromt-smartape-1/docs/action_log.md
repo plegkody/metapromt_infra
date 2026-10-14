@@ -227,3 +227,32 @@ SSH-харденинг M3) будут добавляться сюда по ме�
 - Проверка: `nginx -t` ok, `systemctl reload nginx`. `https://portal.metapromt.ru/sharing/<token>/resolve` → `200 application/json` (резолв демостенда «МузZone»); `https://portal.test.metapromt.ru/sharing/<token>/resolve` → `200 application/json` (`sandbox_access`). Публичные `/sharing/…` и `/public/…` теперь доходят до бэкенда.
 - Провайжн: `docs/full_bootstrap_runbook.md` §8 — добавлен обязательный шаг (проксирование `/sharing/` и `/public/`) и `>>>DONE`; таблица «Статус прохождения» дополнена строкой.
 - Ссылки: задача **#328**; связанные #447 (CORS виджета), #299 (чат-виджет).
+
+## 14.10.2026 — PolygonPlast (org 7): пересоздание организации, парсинг сайта, Playwright deps (задачи #336, #337)
+
+> Контекст: прежний прод (metapromt.com) погиб в аварии дата-центра; данные компании «Полигон Пласт»
+> (бывш. org 70) утеряны без бэкапа. На новом проде компания пересоздана и запущен повторный парсинг сайта.
+
+### 14.10.2026 ~03:18 MSK — Создание организации «Полигон Пласт» (org 7)
+- Актор / пользователь: агент; портальный API (`POST /organizations`, суперадмин `superadmin@metapromt.ru`).
+- Тип: изменение (данные портала).
+- Действие: создана подчинённая организация `id=7` «Полигон Пласт» (`full_name` «ООО «Полигон Пласт»», `short_name`/`folder_name` `polygonplast`, `main_org_id=1` MetaPromt), проставлено описание; сервисом засеяны default workflow и область по умолчанию.
+- Результат: org 7 видна на портале; `organizations` = 1 MetaPromt + 2 МузZone + 3 3Keys + 4 Bausch & Lomb + 5 UCB + 6 Септолит + 7 Полигон Пласт.
+- Ссылки: задача **#336**.
+
+### 14.10.2026 ~03:22 MSK — Запуск полного парсинга polygonplast.ru (run 199 → run 200)
+- Актор / пользователь: агент; портальный MCP/API (`POST /organizations/7/processes/web-scrape/start`).
+- Тип: изменение.
+- Действие: процесс `web_scrape` для org 7: `site_url=https://polygonplast.ru`, `save_html=true` (Markdown+HTML), `download_images=true`, полное покрытие (сидинг карты из `sitemap.xml`), без обогащения. Первый запуск (run 199) отменён — браузер не стартовал (см. ниже).
+- Результат: run 200 — `init_session` и `collect_structure` завершены, обнаружено **792 страницы** (791 из sitemap); идёт `scrape_pages` (ориентир ~4–5 ч). Документы страниц создаются (Markdown+HTML).
+- Примечание: **картинки как файлы не сохраняются** в фазе 1 (флаг `download_images` в текущем коде фазы 1 не используется); скачивание/привязка картинок — фаза 2 (`web_enrich`). Решение оператора: оставить картинки на обогащение.
+- Ссылки: задача **#336**.
+
+### 14.10.2026 ~03:25 MSK — Установка системных библиотек Playwright (задача #337)
+- Актор / пользователь: агент; `plegkody` (`ssh metapromt-prod`, `sudo -n`).
+- Тип: изменение (пакеты ОС на прод-сервере).
+- Контекст: браузерный парсинг падал на каждой странице — `playwright._impl._errors.TargetClosedError` + `chrome-headless-shell: error while loading shared libraries: libnspr4.so: cannot open shared object file`. Реальная причина — отсутствовали **системные** библиотеки (13 шт.: `libnss3`, `libnspr4`, `libatk-1.0`, `libatk-bridge-2.0`, `libXcomposite`, `libXdamage`, `libXfixes`, `libXrandr`, `libgbm`, `libxkbcommon`, `libasound`, `libatspi` и др.). Новый сервер не выполнил шаг `playwright install-deps` при бутстрапе (браузерные бинарники `chromium-1243`/`chromium_headless_shell-1243` стояли в `/srv/metapromt/platform_data/playwright_browsers`, но системных библиотек не было).
+- Действие: `sudo /srv/metapromt/repos/metapromt_platform/.venv/bin/python -m playwright install-deps chromium` (apt: `libnss3`, `libnspr4`, `libatk*`, `libgbm`, `libasound`, `xvfb` и пр.).
+- Результат: `ldd` обеих chrome-сборок — «all libs present»; тестовый рендер `https://polygonplast.ru` через Chromium — заголовок страницы получен. Парсинг (run 200) пошёл штатно.
+- Провайжн (durable-фикс): в платформенном репо добавлен идемпотентный `scripts/install_playwright_browsers.sh` (учитывает `PLAYWRIGHT_BROWSERS_PATH` из `be/.env`, ставит `install-deps` + `install` + проверяет запуск) и вызов из `scripts/deploy_after_pull.sh` после `pip install`; в этом репо — `docs/full_bootstrap_runbook.md` §7.1.1 (новый обязательный шаг) и §7.6 (автодеплой).
+- Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §7.1.1, §7.6; задачи **#336** (парсинг), **#337** (фикс развёртывания).
