@@ -256,3 +256,16 @@ SSH-харденинг M3) будут добавляться сюда по ме�
 - Результат: `ldd` обеих chrome-сборок — «all libs present»; тестовый рендер `https://polygonplast.ru` через Chromium — заголовок страницы получен. Парсинг (run 200) пошёл штатно.
 - Провайжн (durable-фикс): в платформенном репо добавлен идемпотентный `scripts/install_playwright_browsers.sh` (учитывает `PLAYWRIGHT_BROWSERS_PATH` из `be/.env`, ставит `install-deps` + `install` + проверяет запуск) и вызов из `scripts/deploy_after_pull.sh` после `pip install`; в этом репо — `docs/full_bootstrap_runbook.md` §7.1.1 (новый обязательный шаг) и §7.6 (автодеплой).
 - Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §7.1.1, §7.6; задачи **#336** (парсинг), **#337** (фикс развёртывания).
+
+## 14.10.2026 — доступ разработчиков к Docker (задача #341)
+
+### 14.10.2026 ~09:55 MSK — Выдача группы `docker` разработчикам (prod + test)
+- Актор / пользователь: агент; `plegkody` (`ssh metapromt-prod`, `sudo`).
+- Тип: изменение (права доступа на сервере).
+- Контекст: Дарья (`dgutman`) сообщила, что на проде нет доступа к Docker — обычный `docker ps` падает с `permission denied ... /var/run/docker.sock`. Причина: dev-пользователи (`dgutman`, `presentstan`) состояли в `metapromt-dev`/`systemd-journal`/`adm`, но **не в группе `docker`**; по политике им был разрешён только read-only Docker через `sudo` (`/etc/sudoers.d/metapromt-dev`). Оператор решил выдать полный доступ к Docker.
+- Действие: `sudo usermod -aG docker dgutman` и `sudo usermod -aG docker presentstan` (группа `docker` gid 987). Перелогин не требуется на стороне сервера — членство подхватывается при следующем входе разработчика.
+- Результат (проверка в login-контексте, `sudo su - <user> -c 'docker ps'`): у обоих в `id` появилась `987(docker)`, `docker ps` возвращает контейнеры **без `sudo`**. `getent group docker` → `plegkody,dgutman,presentstan`.
+- Важные последствия (зафиксированы в политике): группа `docker` **= root-эквивалент** (можно смонтировать ФС хоста внутрь контейнера); контуры **prod и test на одном сервере** (один Docker daemon/сокет), поэтому доступ получается **сразу к обоим** и на уровне группы **не разграничивается**.
+- Откат: `sudo gpasswd -d <user> docker` (+ перелогин разработчика).
+- Провайжн: `scripts/team_access_setup.sh` — в `usermod -aG` dev-пользователей добавлена группа `docker`; политика — `docs/team_access_policy.md` (матрица §2, §3, §4).
+- Ссылки: `server.md` §6; `docs/team_access_policy.md`; задача **#341**.

@@ -3,8 +3,10 @@
 # team_access_setup.sh - idempotent provisioning of developer accounts on the
 # MetaPromt production server (registry key `metapromt-prod`, host `smartape-1`).
 #
-# Grants the "developer" tier (least privilege, see docs/team_access_policy.md):
-#   - own user + SSH key (no password, no sudo, no docker group);
+# Grants the "developer" tier (see docs/team_access_policy.md):
+#   - own user + SSH key (no password, no sudo);
+#   - full Docker access via the `docker` group (added 14.10.2026 - the group is
+#     root-equivalent and covers BOTH contours, since prod/test share the daemon);
 #   - read/write on the code checkouts (/srv/metapromt/repos: prod + test) and on
 #     the UI dirs (/var/www/portal*.metapromt.ru) via the `metapromt-dev` group
 #     (additive ACLs - the existing owner/group, incl. www-data, are untouched);
@@ -42,7 +44,7 @@ for u in "${!DEV_KEYS[@]}"; do
   printf '%s\n' "${DEV_KEYS[$u]}" > "/home/${u}/.ssh/authorized_keys"
   chmod 600 "/home/${u}/.ssh/authorized_keys"
   chown "${u}:${u}" "/home/${u}/.ssh/authorized_keys"
-  usermod -aG "${DEV_GROUP},systemd-journal,adm" "${u}"
+  usermod -aG "${DEV_GROUP},systemd-journal,adm,docker" "${u}"
 done
 # keep the admin able to work with dev-created files through the same group
 usermod -aG "${DEV_GROUP}" plegkody || true
