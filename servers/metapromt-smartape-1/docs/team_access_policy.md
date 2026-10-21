@@ -29,7 +29,7 @@
 | Полный `sudo` (root) | **да** (`NOPASSWD: ALL`) | **нет** (только whitelist, см. §4) |
 | Группа `docker` (= root) | да | **да** (с 14.10.2026 — см. §3) |
 | Чтение/запись кода — оба чекаута (`metapromt_platform`, `metapromt_platform_test`) | да | да |
-| Чтение env-файлов/секретов (`.env`, `.env.test`, `.deploy.env`) | да | да |
+| Чтение и правка env-файлов контуров (`.env`, `.env.test`, `.deploy.env`, а также `/srv/metapromt/{prod,test}/{n8n,langfuse,postgres}/.env`) | да | да |
 | Подключение к Postgres (`psql`, `127.0.0.1:5455` prod / `5456` test) | да | да (клиент `psql` установлен) |
 | Деплой: `git pull`, `pip install`, `npm ci/build`, `rsync` UI | да | да |
 | Запись в UI-каталоги `/var/www/portal*.metapromt.ru` | да | да |
@@ -78,6 +78,12 @@
   + default на новые файлы) на `/srv/metapromt/repos` и `/var/www/portal*.metapromt.ru`.
   Владелец/группа файлов (в т.ч. `www-data`, от имени которого работает приложение) **не
   меняются**. На каталогах выставлен setgid, чтобы новые файлы наследовали группу.
+- **Runtime-env контуров (с 21.10.2026):** тот же ACL `rwX` (+ default) на
+  `/srv/metapromt/{prod,test}/n8n` и `rw` на `.env` в `{prod,test}/{langfuse,postgres}`.
+  Это даёт разработчику возможность самому менять переменные n8n/интеграций, не дожидаясь
+  главного администратора. Осознаваемое следствие: в этих файлах лежат пароли БД, ключ
+  шифрования n8n и секреты Langfuse — уровень доступа фактически равен «полный контур»
+  (что согласуется с уже выданным членством в группе `docker`).
 - **Ограниченный sudo** (`/etc/sudoers.d/metapromt-dev`), группа `%metapromt-dev`,
   `NOPASSWD` только на:
   - `systemctl restart metapromt-api`;

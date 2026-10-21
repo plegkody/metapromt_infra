@@ -132,6 +132,36 @@ systemctl status nginx --no-pager
 
 Референс-файл с комментарием: `metapromt_infra: servers/metapromt-vm-ru-1/docs/server_files/etc_nginx_sites_available/default`.
 
+### 2.4 gzip (обязательно для UI)
+
+В stock-конфиге Ubuntu `gzip on` уже стоит, но `gzip_types` закомментирован. Сжимается
+только `text/html` (этот тип nginx сжимает всегда по умолчанию), а `JS`, `CSS`, `JSON`,
+`SVG` уходят сырыми. На портале это ~13 МБ вместо ~2,7 МБ на первую загрузку.
+
+Правка — в http-контексте `/etc/nginx/nginx.conf` (перед правкой сделать бэкап
+`nginx.conf.bak.<ts>`):
+
+```nginx
+gzip on;
+gzip_vary on;
+gzip_proxied any;
+gzip_comp_level 6;
+gzip_min_length 1024;
+# text/html сжимается всегда по умолчанию — добавлять его в gzip_types нельзя
+# (nginx ругается "duplicate MIME type text/html").
+gzip_types text/plain text/css text/xml text/javascript
+           application/json application/javascript application/x-javascript
+           application/xml application/xml+rss image/svg+xml
+           application/manifest+json application/wasm font/woff font/woff2;
+```
+
+Применение: `sudo nginx -t && sudo systemctl reload nginx` (reload, не restart).
+
+Проверка: `curl -sI -H 'Accept-Encoding: gzip' https://portal.metapromt.ru/assets/<bundle>.js`
+→ в ответе должен быть `Content-Encoding: gzip`.
+
+>>>DONE 21.10.2026 (smartape-1, prod): блок gzip в `/etc/nginx/nginx.conf` раскомментирован и расширен (`gzip_vary`, `gzip_proxied any`, `comp_level 6`, `min_length 1024`, типы: css/js/json/svg/woff/wasm и др.); бэкап `nginx.conf.bak.20261021181901`; `nginx -t` ok, `reload`. Проверено на прод-UI: `client-*.js` 192 938 → 60 479 Б, `main-*.js` 5 585 → 2 678 Б, `main-*.css` 3 438 → 656 Б, во всех ответах `Content-Encoding: gzip`. Задача **#410**.
+
 ## 3) WordPress — исключён
 
 WordPress на этом сервере не используется (контур `*.test-blog.metapromt.com` остаётся на `.com`,
@@ -1418,6 +1448,9 @@ server {
 > не работают. Backend-порт по контурам: prod → `127.0.0.1:8000`, test → `127.0.0.1:8001`.
 > Проверка: `curl -sD- https://portal.metapromt.ru/sharing/<token>/resolve` должен вернуть
 > `Content-Type: application/json` (а не `text/html`). Задача **#328**.
+>
+> **gzip.** На этом же сервере обязательно должен быть настроен gzip для JS/CSS/JSON
+> (см. §2.4). Без него статика уходит сырой — UI грузится в разы дольше. Задача **#410**.
 
 Дальше — включение site, `nginx -t`, `systemctl reload nginx`, и выпуск сертификата — как в шагах выше.
 

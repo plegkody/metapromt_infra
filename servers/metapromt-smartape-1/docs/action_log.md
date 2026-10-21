@@ -269,3 +269,41 @@ SSH-харденинг M3) будут добавляться сюда по ме�
 - Откат: `sudo gpasswd -d <user> docker` (+ перелогин разработчика).
 - Провайжн: `scripts/team_access_setup.sh` — в `usermod -aG` dev-пользователей добавлена группа `docker`; политика — `docs/team_access_policy.md` (матрица §2, §3, §4).
 - Ссылки: `server.md` §6; `docs/team_access_policy.md`; задача **#341**.
+
+## 21.10.2026 — gzip для статики UI (задача #410)
+
+### 21.10.2026 ~18:20 MSK — включён gzip для JS/CSS/JSON
+- Актор / пользователь: агент; `plegkody` (`ssh metapromt-prod`, `sudo`).
+- Тип: изменение (конфигурация nginx).
+- Контекст: в stock-конфиге Ubuntu `gzip on` есть, но `gzip_types` закомментирован — сжимался только `text/html`, а `JS`/`CSS` уходили сырыми (на фронте это ~13 МБ вместо ~2,7 МБ, задача #410).
+- Действие: в `/etc/nginx/nginx.conf` блок gzip раскомментирован и расширен — `gzip_vary on`, `gzip_proxied any`, `gzip_comp_level 6`, `gzip_min_length 1024`, типы `text/plain text/css text/xml text/javascript application/json application/javascript application/x-javascript application/xml application/xml+rss image/svg+xml application/manifest+json application/wasm font/woff font/woff2`. Бэкап `nginx.conf.bak.20261021181901`. `nginx -t` ok, `systemctl reload nginx`.
+- Результат (прод-UI): `client-D8YX4XIP.js` 192 938 → 60 479 Б, `main-DdpITX2g.js` 5 585 → 2 678 Б, `main-RbKIHRsd.css` 3 438 → 656 Б; во всех ответах `Content-Encoding: gzip`.
+- Откат: вернуть бэкап `nginx.conf.bak.20261021181901` и `systemctl reload nginx`.
+- Провайжн: `docs/full_bootstrap_runbook.md` §2.4 (+ упоминание в обязательном шаге по vhost портала).
+- Ссылки: `server.md` §6; `docs/full_bootstrap_runbook.md` §2.4; задача **#410**.
+
+## 21.10.2026 — Telegram-контур бота: env n8n и маршрут шлюза (задачи #411, #446)
+
+### 21.10.2026 ~18:35 MSK — переменные TG в n8n + перевод маршрута шлюза на новый домен
+- Актор / пользователь: агент; `plegkody` (`sudo` на `metapromt-prod` и `metapromt-ruvds-de`).
+- Тип: изменение (конфигурация prod n8n + конфигурация шлюза на немецком сервере).
+- Контекст: контур бота собран и импортирован в n8n, но выключен. Двух вещей не хватало: (1) переменных `TG_*` в `/srv/metapromt/prod/n8n/.env`; (2) шлюз на `ruvds-de` продолжал слать апдейты на **мёртвый** `n8n.metapromt.com` (старый сервер 84.252.143.236), из-за чего в `error.log` шлюза было 468 записей `Webhook target backend is unavailable`.
+- Действие:
+  - `/srv/metapromt/prod/n8n/.env` — добавлены `TG_API_URL=https://proxy.codoproject.ru`, `TG_GATEWAY_SECRET` (из маршрута `metapromt_ai_bot` шлюза), `TG_BOT_TOKEN` (бот `@MetaPromtAi_Bot`, id `8214455919`; уже присутствует в `ALLOWED_BOT_TOKENS`). `docker compose up -d` → контейнер `n8n-prod` пересоздан, env подхвачен.
+  - `/opt/telegram-gateway/.env` (ruvds-de) — в `WEBHOOK_ROUTES_JSON` маршруты `metapromt_ai_bot` и `metapromt_qr` переведены на `https://n8n.metapromt.ru/webhook/tg-onboarding` (бэкап `.bak.20261021152008`), `systemctl restart telegram-gateway`.
+- Результат: маршруты шлюза указывают на `.ru`; `getMe` через `https://proxy.codoproject.ru` → 200; в контейнере n8n `TG_API_URL=https://proxy.codoproject.ru`, секрет 32 символа, токен с ожидаемым bot id. `https://n8n.metapromt.ru/webhook/tg-onboarding` отдаёт 404 — это **ожидаемо**, пока воркфлоу `wf-06-tg-onboarding` выключен; после включения станет рабочим.
+- Важно: «виртуального токена» шлюза не существует — n8n использует **настоящий** токен бота, а шлюз проверяет его по списку `ALLOWED_BOT_TOKENS`. Дополнительно регистрировать/выпускать ничего не нужно.
+- Откат: убрать `TG_*` из n8n `.env` и перезапустить контейнер; вернуть бэкап `WEBHOOK_ROUTES_JSON` и перезапустить `telegram-gateway`.
+- Ссылки: `server.md` §6; задачи **#411**, **#446**.
+
+## 21.10.2026 — доступ разработчиков к runtime-env контуров
+
+### 21.10.2026 ~18:45 MSK — ACL на env-файлы n8n / langfuse / postgres
+- Актор / пользователь: агент; `plegkody` (`sudo`).
+- Тип: изменение (права доступа на сервере).
+- Контекст: существующий ACL `metapromt-dev` покрывал `/srv/metapromt/repos` и `/var/www/portal*.metapromt.ru`, но **не** runtime-конфиги контуров. Из-за этого Дарья не могла вписать токен бота в `/srv/metapromt/prod/n8n/.env` (файл 600, владелец `plegkody`) и ждала оператора.
+- Действие: `setfacl -R -m g:metapromt-dev:rwX` и `-d` (default) на `/srv/metapromt/prod/n8n` и `/srv/metapromt/test/n8n`; `setfacl -m g:metapromt-dev:rw` на `.env` в `prod|test/{langfuse,postgres}`. Владелец/группа файлов не менялись.
+- Результат: в login-контексте `su - dgutman` читаются `prod/n8n/.env` и `test/n8n/.env`; рабочий доступ к Docker у dev-пользователей уже есть (см. 14.10.2026).
+- Откат: `setfacl -R -x g:metapromt-dev <dir>` (и `-x` для default), `setfacl -x g:metapromt-dev <file>`.
+- Провайжн: `docs/team_access_policy.md` (§2, §4).
+- Ссылки: `server.md` §6; `docs/team_access_policy.md`.
