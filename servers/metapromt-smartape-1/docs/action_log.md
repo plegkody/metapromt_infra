@@ -307,3 +307,16 @@ SSH-харденинг M3) будут добавляться сюда по ме�
 - Откат: `setfacl -R -x g:metapromt-dev <dir>` (и `-x` для default), `setfacl -x g:metapromt-dev <file>`.
 - Провайжн: `docs/team_access_policy.md` (§2, §4).
 - Ссылки: `server.md` §6; `docs/team_access_policy.md`.
+
+## 21.10.2026 — релиз UI-темы 3Keys (прод + тест)
+
+### 21.10.2026 ~22:00–22:03 MSK — деплой темы 3Keys, включение для org 3
+- Актор / пользователь: агент; `plegkody` (`sudo`).
+- Тип: изменение (релиз платформы на обоих контурах).
+- Контекст: задача #591 — новая брендованная тема `3keys` (светлая и тёмная) в UI + `ALLOWED_THEMES` на бэкенде.
+- Действие: `git pull` в `/srv/metapromt/repos/metapromt_platform` (коммиты `a829f6a0` темы и `6cb14eab` из соседней задачи) → `deploy_after_pull.sh` для прода; тестовый контур раскатан отдельно (`rsync ui/dist` → `/var/www/portal.test.metapromt.ru`, рестарт `metapromt-api-test`), т.к. `.deploy.env` покрывает только прод. Тема включена для главной организации 3Keys (org 3) на обоих контурах через `PUT /organizations/3/gui-settings/theme`.
+- Сетевой нюанс: `npm ci` падал `ETIMEDOUT` — сервер резолвит `registry.npmjs.org` только в IPv6 без рабочего маршрута. Обошли `NODE_OPTIONS=--dns-result-order=ipv4first` + `npm_config_offline=true` (кэш). Шаг `install_playwright_browsers.sh` в `--force` завис и был остановлен (браузеры уже установлены).
+- Результат: health прод `:8000` и тест `:8001` → 200; в ассетах обоих контуров `theme-3keys` и Montserrat; `GET …/gui-settings/theme` → `3keys`.
+- Откат: `PUT /organizations/3/gui-settings/theme {"theme":"default"}`; полный откат кода — `git revert` коммита темы + повторный деплой.
+- Провайжн: `metapromt_platform: docs/dev/deploy_selective_restart.md` (раздел Known pitfalls), `docs/dev/ui_themes_multiorg_design.md` §2.8.
+- Ссылки: задача #591; `server.md` §6.
