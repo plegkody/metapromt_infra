@@ -957,9 +957,10 @@ Group=www-data
 WorkingDirectory=/srv/metapromt/repos/metapromt_platform/be
 Environment="PYTHONUNBUFFERED=1"
 EnvironmentFile=/srv/metapromt/repos/metapromt_platform/be/.env
-ExecStart=/srv/metapromt/repos/metapromt_platform/.venv/bin/uvicorn src.main:app --host 127.0.0.1 --port 8000
+ExecStart=/srv/metapromt/repos/metapromt_platform/.venv/bin/uvicorn src.main:app --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 15
 Restart=always
 RestartSec=2
+TimeoutStopSec=25
 LimitNOFILE=65536
 
 [Install]
@@ -968,6 +969,9 @@ WantedBy=multi-user.target
 >>>DONE
 
 > **`LimitNOFILE=65536` — обязательно.** Дефолтный лимит systemd (`DefaultLimitNOFILE=1024:524288`) даёт **soft-лимит всего 1024** — слишком мало для backend: при утечке/накоплении открытых соединений (например, к LiteLLM) процесс упирается в 1024 дескриптора и портал перестаёт отвечать (инцидент [#115], задача [#134]). Тот же лимит закрепите в unit тест-контура `metapromt-api-test` (см. `docs/contours_and_ports.md`). Проверка после рестарта: `systemctl show metapromt-api -p LimitNOFILE` → `65536`; `awk '/Max open files/{print $4, $5}' /proc/$(systemctl show metapromt-api -p MainPID --value)/limits` → `65536 65536`.
+
+> **`TimeoutStopSec=25` + `--timeout-graceful-shutdown 15` — обязательно.** Долгоживущий SSE-поток (`GET /organizations/{id}/events/stream`) не давал uvicorn завершиться: он ждал закрытия соединений бесконечно, и каждый рестарт/деплой заканчивался `stop-sigterm timed out` → SIGKILL через 90 с (задача [#160]). Приложение теперь само будит SSE-потоки по SIGTERM, поэтому штатная остановка занимает ~1–2 с; `--timeout-graceful-shutdown` ограничивает ожидание остальных соединений, `TimeoutStopSec` — последний рубеж systemd. В split-режиме оба параметра пишет `scripts/worker_split.sh` в drop-in `split.conf` (см. §7.3.1 и `docs/contours_and_ports.md`).
+
 
 Подготовка прав на директории.
 
@@ -1074,6 +1078,14 @@ sudo journalctl -u metapromt-worker      | grep "Background worker process start
 sudo journalctl -u metapromt-worker-test | grep "Background worker process started"
 curl -fsS http://127.0.0.1:8000/health   # {"status":"ok"}  (prod)
 curl -fsS http://127.0.0.1:8001/health   # {"status":"ok"}  (test)
+
+# Грациозная остановка (task #160): drop-in split.conf содержит TimeoutStopSec=25,
+# а ExecStart — --timeout-graceful-shutdown 15.
+systemctl show metapromt-api      -p TimeoutStopUSec   # TimeoutStopUSec=25s
+systemctl show metapromt-api-test -p TimeoutStopUSec   # TimeoutStopUSec=25s
+systemctl show metapromt-api -p ExecStart | grep -o -- '--timeout-graceful-shutdown [0-9]*'
+time sudo systemctl restart metapromt-api              # ожидаемо ~1-2 с; в журнале нет
+                                                       # "Waiting for connections to close" / "stop-sigterm timed out"
 ```
 
 Почему это обязательный шаг: без split долгий агентский вызов / фоновая синхронизация блокируют web и «вешают» портал (см. `docs/dev/perf_nonblocking_background_and_worker_split.md`). Прежний прод работал в split (`metapromt_infra: servers/metapromt-vm-ru-1/docs/web_worker_split.md`); на новый сервер его не перенесли — регресс. Ресайклинг воркеров сознательно НЕ включается (его не было и в прежней конфигурации).

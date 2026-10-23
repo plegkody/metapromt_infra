@@ -103,6 +103,31 @@ done
 # ожидаемо: 65536 65536
 ```
 
+### Остановка backend-юнитов (обязательно)
+
+Остановка должна быть короткой и без SIGKILL. Долгоживущий SSE-поток
+(`GET /organizations/{id}/events/stream`) ранее заставлял uvicorn ждать закрытия соединений до
+`TimeoutStopSec` (дефолт 90 с), после чего systemd убивал процесс (задача [#160]). Теперь:
+
+- приложение само будит SSE-потоки по SIGTERM (код), поэтому штатная остановка ~1–2 с;
+- в `ExecStart` API-юнита — `--timeout-graceful-shutdown 15` (uvicorn через 15 с закрывает
+  остальные зависшие соединения и выходит штатно);
+- в юните — `TimeoutStopSec=25` (страховка systemd вместо 90 с).
+
+В split-режиме (обязателен для prod и test) оба параметра пишет `scripts/worker_split.sh` в
+drop-in `/etc/systemd/system/<API_SERVICE>.service.d/split.conf`; для combined-режима они должны
+быть в самом unit-файле (см. runbook §7.3). Проверка:
+
+```bash
+for u in metapromt-api metapromt-api-test; do
+  printf '%s: ' "$u"; systemctl show "$u" -p TimeoutStopUSec --value
+done
+# ожидаемо: 25s  25s
+
+time sudo systemctl restart metapromt-api
+# ожидаемо ~1-2 с; в journalctl нет "Waiting for connections to close" и "stop-sigterm timed out"
+```
+
 ## Что проверить после развёртывания
 
 ```bash
