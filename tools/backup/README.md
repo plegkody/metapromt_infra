@@ -112,3 +112,13 @@ Get-Content D:\DEV\contour_backups\_logs\hourly_2026-10-24_1900.log -Tail 80
 | `hourly_local_backup.ps1` | runner: обвязка запуска, таймаут, журнал, уборка |
 | `prompt_hourly_backup.md` | задание для сессии (шаблон с подстановками) |
 | `register_hourly_backup.ps1` | регистрация/обновление/проверка/удаление задания |
+
+## Заметки по реализации (чтобы не повторять грабли)
+
+* **Регистрация S4U требует администратора.** Без него задача создаётся только с -LogonType Interactive.
+* **Запускать запрос UAC надо через WMI, а не напрямую.** `Start-Process -Verb RunAs` из агентского шелла вешает сам вызов (ожидание окна согласия), поэтому helper запускается detached:
+  `Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = 'powershell -NoProfile -File "...\_elevate_register.ps1"' }`,
+  а уже внутри helper'а — `Start-Process -Verb RunAs -Wait`. Плюс: `-Verb RunAs` несовместим с `-RedirectStandardOutput` (Parameter set cannot be resolved), поэтому вывод перенаправляется внутри самой запускаемой команды.
+* **Скрипты с кириллицей должны быть UTF-8 С BOM.** Windows PowerShell 5.1 читает `.ps1` без BOM как ANSI (CP1251) и падает с ParseError на русских строках. `write`-инструмент BOM не ставит — добавлять явно.
+* **`opencode run` в фоне пишет русский текст в stdout корректно**, но консоль агентского шелла может показывать `?` — файлы логов при этом в порядке (проверять чтением файла, а не выводом в терминал).
+* **Передавать длинный многострочный промт аргументом нельзя** — аргументы Windows склеиваются в одну строку. Задание кладётся в файл, сессии передаётся короткая ссылка на него.
