@@ -15,8 +15,9 @@
     session, a one-line journal, log rotation and a safety-net cleanup of old
     remote scratch directories.
 
-    Rotation of the local archives is done by the MCP tool itself
-    (`CONTOUR_BACKUP_KEEP` = -Keep).
+    Local rotation is generational and done by the MCP tool itself: newest
+    -HourlyKeep snapshots + one per day for -DailyKeep days + one per ISO week
+    for -WeeklyKeep weeks (independent buckets, the union survives).
 
     Intended to be started by Windows Task Scheduler; see
     register_hourly_backup.ps1 and README.md in this folder.
@@ -36,9 +37,17 @@ param(
     # Components captured by the snapshot. The default is the full contour.
     [string[]]$Components = @('platform_postgres', 'langfuse_postgres', 'org_files', 'env_files'),
 
-    # How many local snapshots to keep per root (pruned by the MCP tool on fetch).
+    # Local retention, generational (GFS) — buckets are independent:
+    #   hourly: newest N snapshots; daily: one per day for the last N days;
+    #   weekly: one per ISO week for the last N weeks.
     [ValidateRange(1, 500)]
-    [int]$Keep = 24,
+    [int]$HourlyKeep = 5,
+
+    [ValidateRange(1, 365)]
+    [int]$DailyKeep = 5,
+
+    [ValidateRange(1, 104)]
+    [int]$WeeklyKeep = 4,
 
     # LLM model for the orchestration session.
     [string]$Model = 'deepseek/deepseek-flash',
@@ -47,10 +56,12 @@ param(
     [ValidateRange(5, 240)]
     [int]$TimeoutMinutes = 45,
 
-    # Delete remote scratch directories older than this (safety net for crashed runs).
+    # Delete remote *staging* directories (`/tmp`, tmpfs) older than this — a safety
+    # net for runs that died before promoting their snapshot to the persistent store.
+    # Snapshot retention in the store is managed by the tool itself.
     # 0 disables the cleanup.
     [ValidateRange(0, 720)]
-    [int]$RemoteRetentionHours = 12,
+    [int]$StagingRetentionHours = 3,
 
     [string]$BackupRoot = 'D:\DEV\contour_backups',
     [string]$SecretsRoot = 'D:\DEV\contour_secrets',
@@ -212,13 +223,13 @@ if (-not $channelOk) {
 # Safety net: drop remote scratch directories of old runs (tmpfs on the server)
 # ---------------------------------------------------------------------------
 
-if ($RemoteRetentionHours -gt 0) {
-    $minutes = $RemoteRetentionHours * 60
+if ($StagingRetentionHours -gt 0) {
+    $minutes = $StagingRetentionHours * 60
     try {
         $prune = (& ssh -n -o BatchMode=yes -o ConnectTimeout=15 $ContourKey `
                 "find /tmp/contour_backup -mindepth 1 -maxdepth 1 -type d -mmin +$minutes -exec rm -rf {} + 2>/dev/null; ls -1 /tmp/contour_backup 2>/dev/null | wc -l" `
                 2>&1 | Out-String).Trim()
-        Write-RunLog "[remote prune > ${RemoteRetentionHours}h] remote dirs left: $prune"
+        Write-RunLog "[staging prune > ${StagingRetentionHours}h] leftover dirs: $prune"
     }
     catch {
         Write-RunLog "[remote prune] exception: $($_.Exception.Message)"
@@ -248,12 +259,17 @@ if ($unknownComponents.Count -gt 0) {
     Exit-Run 1
 }
 
+$retentionText = (
+    'последние {0} снапшотов (по часам) + по одному за каждый из последних {1} дней ' +
+    '+ по одному за каждую из последних {2} недель'
+) -f $HourlyKeep, $DailyKeep, $WeeklyKeep
+
 $prompt = Get-Content -LiteralPath $templatePath -Raw -Encoding UTF8
 $prompt = $prompt.Replace('{{CONTOUR_KEY}}', $ContourKey).
     Replace('{{COMPONENTS_JSON}}', $componentsJson).
     Replace('{{BACKUP_ROOT}}', $BackupRoot).
     Replace('{{SECRETS_ROOT}}', $SecretsRoot).
-    Replace('{{KEEP}}', [string]$Keep).
+    Replace('{{RETENTION}}', $retentionText).
     Replace('{{RUN_STARTED_AT}}', $runStart.ToString('yyyy-MM-dd HH:mm:ss'))
 
 $promptPath = Join-Path $logDir ('prompt_{0}.md' -f $stamp)
@@ -288,13 +304,18 @@ $psi.RedirectStandardError = $true
 $psi.StandardOutputEncoding = $utf8NoBom
 $psi.StandardErrorEncoding = $utf8NoBom
 
-# The MCP server inherits this and uses it as the default local retention count.
-$env:CONTOUR_BACKUP_KEEP = [string]$Keep
+# The MCP server inherits these and uses them as the generational local policy.
+$env:CONTOUR_BACKUP_KEEP_HOURLY = [string]$HourlyKeep
+$env:CONTOUR_BACKUP_KEEP_DAILY = [string]$DailyKeep
+$env:CONTOUR_BACKUP_KEEP_WEEKLY = [string]$WeeklyKeep
 
 $process = New-Object System.Diagnostics.Process
 $process.StartInfo = $psi
 
-Write-RunLog "[run] $stamp model=$Model components=$componentsJson keep=$Keep"
+Write-RunLog (
+    "[run] $stamp model=$Model components=$componentsJson " +
+    "retention=$HourlyKeep/$DailyKeep/$WeeklyKeep (hourly/daily/weekly)"
+)
 
 try {
     if (-not $process.Start()) { throw 'process did not start' }

@@ -6,7 +6,7 @@
 
 ## Цель
 
-Снять полный бэкап контура `{{CONTOUR_KEY}}` на сервере, скачать архивы локально, проверить целостность, убрать за собой на сервере.
+Снять снапшот контура `{{CONTOUR_KEY}}`, скачать архивы локально, проверить целостность и убедиться, что серверная копия осталась в постоянном хранилище.
 
 ## Шаг 1. Поднять/проверить SSH-канал (обязательно первым)
 
@@ -22,7 +22,7 @@ python "C:\Users\plegk\.config\opencode\skill\ssh-channel\channel.py" ensure {{C
 
 Без живого канала ни MCP-инструмент бэкапа, ни `ssh` работать не будут (симптом: `ssh: connect to host 127.0.0.2 port 22022: Connection refused`).
 
-## Шаг 2. Снять бэкап на сервере
+## Шаг 2. Снять снапшот на сервере
 
 MCP-инструмент `contour-backup` → `backup_create`:
 
@@ -35,10 +35,12 @@ MCP-инструмент `contour-backup` → `backup_create`:
 - опрашивай состояние по ssh (короткие команды):
 
 ```
-ssh -n -o BatchMode=yes -o ConnectTimeout=10 {{CONTOUR_KEY}} "ls -la /tmp/contour_backup/<backup_id>/; pgrep -af 'pg_dump|tar ' | head"
+ssh -n -o BatchMode=yes -o ConnectTimeout=10 {{CONTOUR_KEY}} "ls -la /tmp/contour_backup/<backup_id>/ 2>/dev/null; pgrep -af 'pg_dump|tar ' | head"
 ```
 
-Признак готовности: в каталоге есть `manifest.json` и оба архива, процессов `pg_dump`/`tar` больше нет. Затем прочитай `manifest.json` и убедись, что `totals.components_failed == 0` и у каждого компонента `status == "ok"`.
+Признак готовности: процессов `pg_dump`/`tar` больше нет, а в ответе `backup_create` (`server_store.path`) указан каталог с `manifest.json` и основным архивом.
+
+**Куда попадает снапшот.** Успешный (все компоненты `ok`) снапшот инструмент сам переносит из staging-каталога `/tmp` (там tmpfs/RAM) в постоянное хранилище на диске — его путь придёт в `server_store.path`. Если `server_store.path` в ответе `null` — значит перенос не удался или были ошибки компонентов: это повод для `BACKUP_FAIL`, а не для повторного `backup_create`.
 
 ## Шаг 3. Скачать архивы локально
 
@@ -47,14 +49,16 @@ ssh -n -o BatchMode=yes -o ConnectTimeout=10 {{CONTOUR_KEY}} "ls -la /tmp/contou
 - `{{BACKUP_ROOT}}\<backup_id>\`
 - `{{SECRETS_ROOT}}\<backup_id>\`
 
-Затем MCP-инструмент `backup_fetch`:
+Источник скачивания — **серверное хранилище**, а не `/tmp`:
 
 1. основной архив → `{{BACKUP_ROOT}}\<backup_id>\<backup_id>.tar.gz`
 2. архив секретов → `{{SECRETS_ROOT}}\<backup_id>\<backup_id>__secrets.tar.gz`
 
-Ротация выполняется самим инструментом (`keep = {{KEEP}}`), вручную старые бэкапы не удаляй.
+MCP-инструмент `backup_fetch` (`remote_path` = `<server_store.path>/<файл>`).
 
-Если `backup_fetch` тоже упал по таймауту — не повторяй скачивание сразу: сравни размер локального файла с серверным (`ls -l`). Если размеры совпадают, скачивание фактически завершилось.
+Если `backup_fetch` упал по таймауту — не повторяй скачивание сразу: сравни размер локального файла с серверным (`ls -l`). Совпадает — скачивание фактически завершилось.
+
+Ротация локальных архивов автоматическая: {{RETENTION}} (точная политика — в `retention.policy` ответа `backup_fetch`). Вручную ничего не удаляй.
 
 ## Шаг 4. Проверить целостность
 
@@ -62,23 +66,23 @@ ssh -n -o BatchMode=yes -o ConnectTimeout=10 {{CONTOUR_KEY}} "ls -la /tmp/contou
 - `tar -tzf <архив>` перечисляет `platform_postgres.dump`, `langfuse_postgres.dump`, `org_files.tar.gz`, `manifest.json` (полный проход tar проверяет CRC);
 - локальный архив секретов существует и не пуст.
 
-## Шаг 5. Убрать за собой на сервере (обязательно)
+## Шаг 5. Убедиться в серверной копии
 
-`/tmp` на прод-сервере — это tmpfs на 32 ГБ. Если не чистить, часовые бэкапы забьют её за сутки.
+Ничего вручную не удаляй: на сервере действует своя политика хранения — она придёт в `server_store.retention_policy` и применяется автоматически при создании снапшота.
 
-После успешной локальной проверки удали рабочий каталог **этого** запуска:
+Проверь только, что временный staging-каталог этого запуска не остался в `/tmp` (он должен быть удалён при переносе в хранилище):
 
 ```
-ssh -n -o BatchMode=yes -o ConnectTimeout=10 {{CONTOUR_KEY}} "rm -rf /tmp/contour_backup/<backup_id>"
+ssh -n -o BatchMode=yes -o ConnectTimeout=10 {{CONTOUR_KEY}} "ls -d /tmp/contour_backup/<backup_id> 2>/dev/null || echo staging-gone"
 ```
 
-Удаляй только каталог текущего `<backup_id>`. Ничего другого на сервере не трогай.
+`staging-gone` — норма. Если каталог остался, запиши это в отчёт как предупреждение (не как провал).
 
 ## Чего делать нельзя
 
 - не деплоить, не рестартовать сервисы, не менять данные на проде;
 - не трогать git, задачи в портале, конфиги;
-- не удалять локальные бэкапы вручную (ротация — дело инструмента);
+- не удалять старые снапшоты ни локально, ни на сервере вручную — ротация автоматическая;
 - не перезапускать `backup_create` и не скачивать один и тот же архив дважды.
 
 ## Отчёт (последняя строка обязательна)
@@ -92,5 +96,5 @@ BACKUP_OK <backup_id> <размер основного архива в байт�
 или
 
 ```
-BACKUP_FAIL <короткая причина: например channel_down, component_failed, download_mismatch>
+BACKUP_FAIL <короткая причина: например channel_down, component_failed, store_promotion_failed, download_mismatch>
 ```
