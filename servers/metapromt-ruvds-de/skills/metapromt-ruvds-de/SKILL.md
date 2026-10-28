@@ -583,6 +583,10 @@ ssh -A -o RemoteCommand=none ruvds-de "PGPASSWORD='{{LITELLM_PG_PASSWORD}}' psql
 
 Мастер-ключ для этих вызовов читать из `/srv/litellm/.env` (`LITELLM_MASTER_KEY=...`), не хардкодить. Проверка работоспособности ключа: `GET /v1/models` с `Authorization: Bearer <новый_ключ>` → ожидается `200`.
 
+**Проверка аналогии перед созданием (актуализировано 28.10.2026):** `GET /key/list` возвращает **список хешей строками** (`["b3fa4d…", …]`), а `GET /key/info?key=<hash>` на этом LiteLLM отвечает **404** — структуру ключей этим способом не посмотреть. Для сверки с существующими (`key_alias`, `team_id`, `models`) берите `/team/list` (там `team_alias`, `team_id`, `models`, `max_budget`) либо идите напрямую в БД (`LiteLLM_TeamTable`, `LiteLLM_VerificationToken`). Не полагайтесь на `/key/info`.
+
+**Выдача ключа без попадания в контекст агента:** выполнять `/team/new` + `/key/generate` одним серверным python-скриптом, который сразу пишет `sk-` в файл (`chmod 600`), а в stdout печатает только `team_id`, маску ключа (`sk-xxxx…last4`, длину) и результат проверки `/v1/models`. Затем `scp` файла локально (не `cat`!) и удалить серверную копию (`shred -u`).
+
 ### Хеши ключей
 
 LiteLLM хранит ключи в БД как SHA-256 хеш. API `/key/list` возвращает хеши, `/key/info` детали (включая `key_name` в формате `sk-...xxx`).
