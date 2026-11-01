@@ -108,6 +108,24 @@ the global AGENTS.md "Remote Server Access" rule.
    command.
 4. Record the onboarding in that server card's change log.
 
+## Task Tracking (Mandatory)
+
+Task policy is **global** — see `~/.config/opencode/AGENTS.md` → "Task Lifecycle" and
+"Task Routing — Data-Driven Local Configurator". This repository carries no task rules
+of its own, only the parameters below.
+
+- **Repository key:** `metapromt-infra` (in `~/.config/opencode/task-routing.yaml`).
+- **Resolved default:** organization 1 (MetaPromt), top level (no project configured yet).
+  When infra work belongs to a specific product project, record it in
+  `task-routing.yaml` — never decide the org/project ad hoc in chat.
+- **Resolve before any task operation** (never guess an organization):
+  ```powershell
+  python "C:\Users\plegk\.config\opencode\skill\task-routing\task_routing.py" resolve `
+    --repo "D:\DEV\metapromt_infra" [--text "<task summary>"] [--path "<changed file>"]
+  ```
+- **Commits:** behaviour-changing commits carry `[#<task_id>]` and a
+  `Task #<task_id>: <title>` line; documentation-only commits carry no task number.
+
 ## Documentation Commits (Mandatory)
 
 - **Every document change MUST be committed.** Any created or modified document
