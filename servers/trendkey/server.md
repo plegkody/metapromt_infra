@@ -29,7 +29,7 @@
 
 | Компонент | Значение |
 |---|---|
-| Веб-сервер front | nginx — порты 80, 443 (публичный IP) |
+| Веб-сервер front | nginx 1.20.2 — порты 80, 443 (публичный IP); HTTP/2 включён на всех HTTPS-vhost'ах (03.11.2026, см. `docs/nginx-http2.md`) |
 | Веб-сервер backend | Apache 2 — 127.0.0.1:8080 |
 | PHP | CLI 7.3.31; PHP-FPM 7.3, 7.4 + ISP-версии 5.6 / 7.1 / 7.4 / 8.0 |
 | СУБД | MariaDB 10.3.34 |
@@ -79,6 +79,7 @@
   пакетов сломано (нужно переводить на `archive.debian.org`).
 - **sudo не установлен** (установка упирается в EOL-репозитории).
 - Нет swap.
+- **Модуль панели `lib/web.so` не загружается** (`undefined symbol: _ZTIN7isp_api17HappyFilterActionE`) — часть веб-настроек ISPmanager (форма `websettings`, в т.ч. переключатель HTTP/2) недоступна; настройки веб-сервера менять через конфиги nginx/скрипты, не через панель.
 - Сервер рабочий/продакшн — **радикально менять его механизмы нельзя**.
 
 ## 7. Журнал изменений
@@ -95,3 +96,4 @@
 | 05.10.2026 ~12:56 | агент | root | Добавлен динамический whitelist IP разработчиков (не по статическим IP): ipsets `ispmgr_devs_whitelist` (IPv4) и `ispmgr_devs_whitelist6` (IPv6, hash:ip timeout 172800=48h) + ACCEPT-правило в начало INPUT (до DROP `ispmgr_limit_req`), pam_exec-хук `/usr/local/sbin/sshd-dev-whitelist.sh` (на успешный вход `dgutman`/`plegkody`/`presentstan` кладёт их IP в whitelist, refresh при каждом логине), systemd-юнит `ispmgr-dev-whitelist.service` (After=ispmanager-ddos). IP Дарьи `95.85.232.228` засижен вручную для немедленного эффекта. |
 | 10.10.2026 ~14:00 | агент | локально (репо) | Реструктуризация metapromt_infra под мульти-серверную модель: карточка вынесена в `servers/trendkey/server.md`, доки — в `servers/trendkey/docs/`, скрипты — в `servers/trendkey/scripts/`. Секреты перенесены из корневого `.env` в git-ignored `secrets/trendkey.env` (ключ `SERVER_IP`→`SSH_HOST`, добавлены `SSH_PORT`/`SSH_TIMEOUT`). Вместо `ssh_trendkey.py` — `tools/ssh.py <alias>` и `tools/env.py`, общий модуль `common/env.py`. Доступ к серверу не менялся. |
 | 02.11.2026 09:12 | агент | root (`tools/ssh.py trendkey`) | **Инцидент: все сайты недоступны (80/443 закрыты).** nginx в статусе `failed` с 01:54 (после перезагрузки сервера): `nginx: [emerg] could not build server_names_hash, you should increase server_names_hash_bucket_size: 32`. Причина — дефолт 32 символа в сборке nginx 1.20.2 от ISPmanager, при 7 vhost'ах (14 server_name) хеш не собирается. Исправление: в `/etc/nginx/nginx.conf` в блок `http {}` добавлена строка `server_names_hash_bucket_size 128;` (проверено: 32 — fail, 64 — ok, оставлено 128 с запасом). Бэкап: `/etc/nginx/nginx.conf.bak-20261102-091258`. `nginx -t` ok, `systemctl start nginx` → active, слушает 80/443. Внешне 200: metapromt.ru, test.metapromt.ru, iachallenge.ru, dezr.ru, opt.septolit.ru, partners.septolit.ru. Отдельно: `internal.dezr.ru` — истёк TLS-сертификат 11.09.2026 (не связано с инцидентом, сайт read-only для нас). |
+| 03.11.2026 15:17 | агент | root (`tools/ssh.py trendkey`) | **Включён HTTP/2** на всех 7 HTTPS-vhost'ах по просьбе разработчика: в `/etc/nginx/vhosts/dezruser/*.conf` строки `listen 185.179.190.68:443 ssl;` заменены на `listen 185.179.190.68:443 ssl http2;` (скрипт `servers/trendkey/scripts/enable-http2.sh`, идемпотентный; бэкап `/etc/nginx/vhosts-backups/http2-20261103-151737/`). `nginx -t` ok, `systemctl reload nginx`; снаружи у всех 7 доменов ALPN = `h2`, HTTP/1.1-совместимость сохранена. Штатный переключатель панели недоступен — модуль `lib/web.so` не загружается. Детали: `servers/trendkey/docs/nginx-http2.md`. |
