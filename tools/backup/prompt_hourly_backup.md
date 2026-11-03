@@ -90,6 +90,10 @@ ssh -n -o BatchMode=yes -o ConnectTimeout=10 {{CONTOUR_KEY}} "ls -d /tmp/contour
 - При таймауте `backup_create` в ответе **нет** `backup_id` и `server_store.path`. Идентификатор бери из `ls -la /tmp/contour_backup/` (каталог вида `backup-<contour>-<env>-<ISO>__<hash>`). После успешного переноса staging исчезает, а копия лежит в `/srv/metapromt/backups/contour/<backup_id>/` — если путь неизвестен, найди его: `find /srv/metapromt/backups -maxdepth 3 -type d -name '<backup_id>'`.
 - Перед отчётом всегда читай `manifest.json` из хранилища (`totals.components_failed` должно быть `0`) — это единственное подтверждение, что все компоненты `ok`.
 - Таймаут `backup_fetch` на основном архиве (~1.4 ГБ) оставляет частично записанный локальный файл, который продолжает расти в фоне. Не перекачивай: подожди ~30 с и сравни `(Get-Item $f).Length` с серверным `ls -l`.
+- **Никогда не запускай локальные помощники `_resume_snapshot.py` / `_finish_snapshot.py`, пока исходный `backup_create` может ещё работать.** Наблюдалось 03.11.2026: помощник начал упаковку в тот момент, когда MCP-задание ещё дописывало архив, — в постоянное хранилище попал битый файл (совпадает по размеру с серверным, но `gzip -t` даёт `invalid compressed data`, распаковывается лишь ~24 %). Компоненты к этому моменту уже удалены из staging, поэтому починить архив нечем.
+- **Перед скачиванием всегда проверяй целостность архива на сервере**, а не только его размер:
+  `cd /srv/metapromt/backups/contour/<id> && gzip -t <id>.tar.gz && tar -tzf <id>.tar.gz`
+  (ожидаются `platform_postgres.dump`, `langfuse_postgres.dump`, `org_files.tar.gz`, `manifest.json`). Если архив битый — снапшот непригоден: staging уже пуст, повторная упаковка невозможна, и единственный корректный выход — один новый `backup_create` (только убедившись, что ни один `pg_dump`/`tar` не работает), а не возня с битым архивом.
 
 ## Отчёт (последняя строка обязательна)
 
