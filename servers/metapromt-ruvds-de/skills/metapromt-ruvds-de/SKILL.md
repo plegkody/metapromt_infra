@@ -1257,8 +1257,12 @@ git настроен через `core.sshCommand` (использует этот
 - `token` (обязательно) — из @BotFather;
 - `bot_id` — служебное имя (напр. `mycompany_project_bot`); если не задан — уточнить;
 - `target_url` — endpoint РФ-бэкенда. **Стандартный шаблон для ботов MetaPromt Platform:**
-  `https://portal.metapromt.com/api/v1/integrations/telegram/webhook/<bot_id>`.
+  `https://portal.metapromt.ru/api/v1/integrations/telegram/webhook/<bot_id>`.
   Все боты используют этот единый паттерн, `bot_id` — служебное имя бота.
+  Домен — **`portal.metapromt.ru`** (актуальный прод). Устаревший `portal.metapromt.com`
+  резолвится в старый сервер `84.252.143.236` и недоступен — в `target_url` его не использовать.
+  Проверено 05.11.2026 с самого шлюза: `portal.metapromt.ru/health` → `200`,
+  webhook-эндпоинт отвечает `403` без валидной HMAC-подписи (эндпоинт живой).
   Если РФ-бэкенд ещё не готов — можно временно `https://httpbin.org/post` (для проверки relay), заменить позже.
 
 **Скрипт:** `scripts/tg_add_bot.py` (ассет этого навыка). Делает всё атомарно:
