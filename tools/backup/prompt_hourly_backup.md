@@ -97,6 +97,7 @@ ssh -n -o BatchMode=yes -o ConnectTimeout=10 {{CONTOUR_KEY}} "ls -d /tmp/contour
 - **Перед скачиванием всегда проверяй целостность архива на сервере**, а не только его размер:
   `cd /srv/metapromt/backups/contour/<id> && gzip -t <id>.tar.gz && tar -tzf <id>.tar.gz`
   (ожидаются `platform_postgres.dump`, `langfuse_postgres.dump`, `org_files.tar.gz`, `manifest.json`). Если архив битый — снапшот непригоден: staging уже пуст, повторная упаковка невозможна, и единственный корректный выход — один новый `backup_create` (только убедившись, что ни один `pg_dump`/`tar` не работает), а не возня с битым архивом.
+- **Размер архива сравнивай с `ls -l` на сервере, а не с `manifest.totals.size_bytes`.** `totals.size_bytes` — суммарный размер несжатых артефактов компонентов (проверено 16.11.2026: `totals.size_bytes` = 2 753 667 158, а `<backup_id>.tar.gz` = 2 749 884 690, т.к. `.dump`/`org_files.tar.gz` упаковываются в общий tar.gz). Сравнение с `totals` даёт ложный `download_mismatch`. Эталон — размер файла архива в `/srv/metapromt/backups/contour/<backup_id>/`.
 
 ## Отчёт (последняя строка обязательна)
 
