@@ -277,6 +277,43 @@ ssh -A -o RemoteCommand=none ruvds-de "curl -fsS http://127.0.0.1:4000/health"
 - `DATABASE_URL` — подключение к Postgres
 - Ключи LLM-провайдеров (OpenAI, DeepSeek, и т.д.)
 
+### Ротация ключа OpenAI — ДВА места (проверено 19.11.2026)
+
+Ключ OpenAI живёт в LiteLLM в двух независимых источниках, и обновлять нужно оба:
+
+1. **Переменная окружения** `OPENAI_API_KEY` в `/srv/litellm/.env` — её используют модели из `config.yaml`:
+   `whisper-1`, `gpt-4.1*`, `gpt-5*` и правило-заглушка `"*"` (всё остальное → OpenAI).
+2. **Credential `metapromt_openai`** в БД LiteLLM (таблица `LiteLLM_CredentialsTable`, значения зашифрованы) —
+   её используют модели, заведённые через UI/БД: `text-embedding-3-large`, `text-embedding-3-small`, `gpt-4.1`, `gpt-5.4-*`.
+
+Если поправить только `.env`, эмбеддинги продолжат падать с 401; если только credential — упадут whisper/gpt из `config.yaml`.
+
+Порядок ротации:
+
+```bash
+# 1. .env: заменить строку OPENAI_API_KEY= (сначала бэкап: cp -a .env .env.bak-$(date +%Y%m%d-%H%M%S))
+# 2. credential — через API прокси, master key берётся из .env:
+ssh -A -o RemoteCommand=none ruvds-de "cd /srv/litellm && MASTER=\$(grep -m1 '^LITELLM_MASTER_KEY=' .env | cut -d= -f2-) && \
+  curl -s -X PATCH http://127.0.0.1:4000/credentials/metapromt_openai \
+    -H \"Authorization: Bearer \$MASTER\" -H 'Content-Type: application/json' \
+    -d '{\"credential_name\":\"metapromt_openai\",\"credential_info\":{\"custom_llm_provider\":\"OpenAI\"},\"credential_values\":{\"api_key\":\"<НОВЫЙ_КЛЮЧ>\"}}'"
+# 3. пересоздать контейнер (см. ниже) — docker restart НЕ подхватывает изменённый .env
+ssh -A -o RemoteCommand=none ruvds-de "cd /srv/litellm && docker compose up -d --force-recreate litellm"
+```
+
+**`docker restart` бесполезен после правки `.env`:** compose монтирует `env_file: .env` только при создании контейнера,
+поэтому после `docker restart` внутри контейнера остаётся старый `OPENAI_API_KEY`. Проверка:
+`docker exec litellm-litellm-1 sh -lc 'printf "%s\n" "$OPENAI_API_KEY" | tail -c 4'` — должно совпасть с хвостом нового ключа.
+
+Проверка после ротации:
+- `curl -s https://api.openai.com/v1/models -H "Authorization: Bearer <key>"` → 200 (ключ жив и с квотой);
+- `POST /v1/embeddings` (model `text-embedding-3-small`/`-large`) через прокси → 200 (значит credential обновился);
+- `POST /v1/chat/completions` (model `gpt-4.1-mini`) → 200 (значит `.env` подхватился);
+- `GET /health` (с master key) → все OpenAI-эндпоинты в `healthy_endpoints`.
+
+Важно про карантин: первая же ошибка 401 переводит модель в карантин, и все последующие вызовы получают
+429 «No deployments available» — в логах это выглядит как перегрузка, хотя причина одна. Пересоздание контейнера карантин снимает.
+
 ## Диагностика
 
 ```bash
