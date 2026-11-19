@@ -314,6 +314,21 @@ ssh -A -o RemoteCommand=none ruvds-de "cd /srv/litellm && docker compose up -d -
 Важно про карантин: первая же ошибка 401 переводит модель в карантин, и все последующие вызовы получают
 429 «No deployments available» — в логах это выглядит как перегрузка, хотя причина одна. Пересоздание контейнера карантин снимает.
 
+### Чистка нерабочих моделей (19.11.2026)
+
+`/health` (с master key) — единственный надёжный способ увидеть все эндпоинты сразу: `healthy_endpoints` /
+`unhealthy_endpoints`. Удалено как заведомо нерабочее:
+
+- **`gpt-4.1-nano`** из `config.yaml` — модель отозвана на стороне OpenAI (`404 model deprecated`), проверка всегда красная;
+- **wildcard `"*"` → `openai/{model}`** из `config.yaml` — healthcheck подставляет литеральный `{model}` и всегда получает `invalid model ID`;
+  сам fallback остаётся полезным, но он не может быть «здоровым»; при возврате правила проверять `/health?model=<имя>` точечно, а не общий `/health`;
+- **`perplexity/preset/deep-research` и `perplexity/preset/advanced-deep-research`** — неверные имена моделей у Perplexity (через UI/БД, удалены `POST /model/delete {"id": "<model_id>"}`);
+- **дубль `perplexity/sonar`** (две записи в `LiteLLM_ProxyModelTable`, одна от 09.04.2026) — удалена старая.
+
+Модели из БД удалять только через `POST /model/delete` с master key (он же чистит кэш роутера), не напрямую SQL.
+После чистки: `healthy_count: 18, unhealthy_count: 0`; `perplexity/sonar` на `max_tokens: 5` отвечает `400` —
+это ограничение Perplexity на минимальную длину ответа, а не ошибка шлюза.
+
 ## Диагностика
 
 ```bash
