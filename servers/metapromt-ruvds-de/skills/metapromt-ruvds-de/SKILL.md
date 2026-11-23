@@ -314,6 +314,21 @@ ssh -A -o RemoteCommand=none ruvds-de "cd /srv/litellm && MASTER=\$(grep -m1 '^L
 > `config.yaml`) и credential `metapromt_openai` в БД. Именно это дублирование увеличивало поверхность
 > утечки; 23.11.2026 OpenAI полностью удалён из конфига/env, оставлен только механизм БД.
 
+### OpenAI-модели платформы (актуальный набор, 23.11.2026)
+
+Источник истины — код `D:\DEV\platform`. Заведены в LiteLLM с credential `metapromt_openai`:
+
+| Модель | Где используется |
+|---|---|
+| `gpt-5.5`, `gpt-5.4-mini`, `gpt-5.2` | agent LLM catalog (`be/src/core/agent_llm_models.py`, `ui/src/ui/constants/agentLlmModels.ts`), call summary, document generate, web enrich |
+| `gpt-5.4-nano` | default агента v1 (`agent_v1_graph.py`), `scripts/setup_proclean_agent.py` |
+| `whisper-1` | транскрибация (`services/transcription/providers/openai_whisper_provider.py`) |
+| `text-embedding-3-large`, `text-embedding-3-small` | эмбеддинги (`services/search/openai_sellable_item_embeddings_v1.py`) |
+
+Остальные legacy-имена (`gpt-4.1*`, `gpt-5-mini/nano`, `gpt-4o-mini` в `scripts/llm_probe.py`) в текущем
+коде платформы не используются — не заводить. `deepseek-v4-pro` удалён из LiteLLM (deprecated), но
+пока остаётся в коде платформы — см. TODO в `docs/openai_key_incident_2026-11-23.md`.
+
 ### Чистка нерабочих моделей (19.11.2026)
 
 `/health` (с master key) — единственный надёжный способ увидеть все эндпоинты сразу: `healthy_endpoints` /

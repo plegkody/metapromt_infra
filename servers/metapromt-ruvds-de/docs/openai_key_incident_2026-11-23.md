@@ -58,7 +58,17 @@ LiteLLM:
   `perplexity/sonar-pro`; DeepSeek smoke-test → `200`.
 - Заведена **новая** credential `metapromt_openai` в БД (ключ project-scoped из OpenAI-UI, проверен
   `GET https://api.openai.com/v1/models` → `200`). В БД хранится зашифрованным (плейнтекста нет),
-  в `.env`/`config.yaml` отсутствует. Модели по этой credential ещё не добавлены — ждём список.
+  в `.env`/`config.yaml` отсутствует.
+- Добавлены OpenAI-модели по credential `metapromt_openai` (источник — код платформы `D:\DEV\platform`):
+  `gpt-5.5`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.2`, `whisper-1`, `text-embedding-3-large`,
+  `text-embedding-3-small`. Все добавлены через `POST /model/new` → `200`.
+- Удалена `deepseek-v4-pro` (deprecated) — `POST /model/delete` → `200`.
+
+**Статус OpenAI на 23.11.2026:** вызовы доходят до OpenAI и принимают модели, но возвращают
+`429 insufficient_quota — "You have no credits remaining"`. То есть ключ и модели рабочие, но на
+аккаунте OpenAI **нулевой баланс** — нужно пополнить. После пополнения возможен «карантин» из-за
+429: снять пересозданием контейнера (`docker compose up -d --force-recreate litellm`) или истечением
+cooldown.
 
 `codoai`:
 
@@ -91,11 +101,18 @@ LiteLLM:
 
 ## 6. Открытые задачи (TODO)
 
-- [ ] **Список моделей для нового project-scoped OpenAI-ключа** — credential `metapromt_openai`
-      уже заведена в БД (ключ создан и проверен). Ждём перечень моделей от оператора, чтобы добавить
-      их через `POST /model/new` с `litellm_credential_name=metapromt_openai` (они автоматически
-      станут доступны всем командам/ключам с `models=["*"]`). В OpenAI — лимит по моделям, monthly
-      budget + алерты.
+- [ ] **Пополнить баланс OpenAI** — сейчас API отвечает `429 "no credits remaining"`, поэтому
+      OpenAI-модели настроены, но не отвечают. После пополнения — снять карантин (пересоздать
+      контейнер или дождаться cooldown).
+- [x] **OpenAI-модели из кода платформы добавлены** (23.11.2026): `gpt-5.5`, `gpt-5.4-mini`,
+      `gpt-5.4-nano`, `gpt-5.2`, `whisper-1`, `text-embedding-3-large`, `text-embedding-3-small`
+      (credential `metapromt_openai`). Источник: `be/src/core/agent_llm_models.py`,
+      `ui/src/ui/constants/agentLlmModels.ts`, `documentCallSummaryDefaults.ts`,
+      `services/workflows/...`, `openai_whisper_provider.py`, `openai_sellable_item_embeddings_v1.py`.
+- [ ] **Платформа всё ещё ссылается на `deepseek-v4-pro`** — модель удалена из LiteLLM как deprecated,
+      но осталась в `agent_llm_models.py` / `agentLlmModels.ts` / `content_generation_llm_models.py`.
+      Выбор её в UI будет падать — убрать из кода платформы.
+- [ ] **В OpenAI-проекте** выставить лимит по моделям + monthly budget + алерты (после пополнения).
 - [ ] **Удалить деактивированные `codoai`-проекты** — сейчас только остановлены (не используются).
       Удалить код/сервисы/каталоги, когда подтвердится, что они не нужны.
 - [ ] **`LITELLM_SALT_KEY`** — задать собственный сильный SALT; требует повторного ввода ВСЕХ
