@@ -56,6 +56,9 @@ LiteLLM:
 - Проверка: `/model/info` = только `deepseek-v4-flash`, `deepseek-v4-pro`,
   `openrouter/google/gemini-3.5-flash`, `openrouter/z-ai/glm-5.3-flash`, `perplexity/sonar`,
   `perplexity/sonar-pro`; DeepSeek smoke-test → `200`.
+- Заведена **новая** credential `metapromt_openai` в БД (ключ project-scoped из OpenAI-UI, проверен
+  `GET https://api.openai.com/v1/models` → `200`). В БД хранится зашифрованным (плейнтекста нет),
+  в `.env`/`config.yaml` отсутствует. Модели по этой credential ещё не добавлены — ждём список.
 
 `codoai`:
 
@@ -88,9 +91,11 @@ LiteLLM:
 
 ## 6. Открытые задачи (TODO)
 
-- [ ] **Список моделей для нового project-scoped OpenAI-ключа** — ждём перечень от оператора.
-      После получения: создать ключ в OpenAI (project-scoped, лимит по моделям, monthly budget +
-      алерты), затем завести credential `metapromt_openai` в БД и добавить нужные модели.
+- [ ] **Список моделей для нового project-scoped OpenAI-ключа** — credential `metapromt_openai`
+      уже заведена в БД (ключ создан и проверен). Ждём перечень моделей от оператора, чтобы добавить
+      их через `POST /model/new` с `litellm_credential_name=metapromt_openai` (они автоматически
+      станут доступны всем командам/ключам с `models=["*"]`). В OpenAI — лимит по моделям, monthly
+      budget + алерты.
 - [ ] **Удалить деактивированные `codoai`-проекты** — сейчас только остановлены (не используются).
       Удалить код/сервисы/каталоги, когда подтвердится, что они не нужны.
 - [ ] **`LITELLM_SALT_KEY`** — задать собственный сильный SALT; требует повторного ввода ВСЕХ
