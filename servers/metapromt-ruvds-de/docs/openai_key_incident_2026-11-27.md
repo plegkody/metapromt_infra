@@ -275,6 +275,8 @@ find /srv /root /tmp -maxdepth 3 \( -name '.env*' -o -name '*pgpass*' -o -name '
   групп `docker`, `adm`, `systemd-journal`, `metapromt-dev`, ключи в `/home/*/.ssh/authorized_keys`
   закомментированы, пароли заблокированы, shell → `nologin`, активная сессия `dgutman` завершена.
   Root-ключа `presentstan` на prod не было. Детали — `servers/metapromt-smartape-1/{server.md,docs/action_log.md}`.
-- **Важно:** `/tmp/pgpass.py` содержал пароль PostgreSQL в открытом виде и был доступен локальным
-  пользователям. Пароль пользователя `plegkody` в БД **рекомендуется сменить** (отдельный пункт плана).
+- **Пароль PostgreSQL `plegkody` сменён** (P1.2a): обновлены все 7 env-файлов (LiteLLM, codoai, n8n)
+  и `/root/.pgpass`; LiteLLM пересоздан, liveliness 200, старый пароль отклоняется. Новый хранится в
+  `/root/secure_backups/pg_plegkody_20261127.txt` (600). Попутно выяснилось, что в `/srv/litellm/.env`
+  лежал устаревший неверный пароль, а контейнер работал со старым из `.pgpass`; теперь значения унифицированы.
 
