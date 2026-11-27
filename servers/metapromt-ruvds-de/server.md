@@ -62,6 +62,7 @@
 
 - Аудит безопасности ruvds-de: `docs/ruvds_de_security_audit.md`.
 - Повторная кража OpenAI-ключа (27.11.2026, вызовы в обход LiteLLM, отзыв доступов): `docs/openai_key_incident_2026-11-27.md`.
+- Рабочий план усиления безопасности (чек-лист P0/P1/P2): `docs/openai_key_hardening_plan.md`.
 - Первый разбор утечки OpenAI-ключа (23.11.2026, перевод ключей только в БД): `docs/openai_key_incident_2026-11-23.md`.
 - Fail2ban / whitelist LiteLLM (`ignoreip`, unban, инцидент 11.10.2026): `docs/fail2ban_litellm_whitelist.md`.
 - LiteLLM/Platform DevOps: `docs/lightlm_devops_guide.md` (уточнить принадлежность при раскладке).

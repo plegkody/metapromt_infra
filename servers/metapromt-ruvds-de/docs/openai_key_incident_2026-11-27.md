@@ -112,28 +112,35 @@
 - `/root/dgutman.sudoers.bak.20261127_043602`
 - `/root/htpasswd_litellm.bak.20261127_043602`
 
-Действия:
+Действия (полный отзыв, 27.11.2026):
 1. `presentstan@codoproject.ru` — строка в `/root/.ssh/authorized_keys` закомментирована (`#REVOKED 2026-11-27 #`).
-2. `dgutman` — ключ `gluush@gmail.com` закомментирован; `NOPASSWD: ALL` отключён
-   (`/etc/sudoers.d/dgutman` → `/root/dgutman.sudoers.disabled.20261127_043602`); удалён из группы `docker`.
-3. `presentstan` удалён из `/etc/nginx/.htpasswd_litellm`; роль в LiteLLM понижена до `internal_user`
-   (`POST /user/update`, HTTP 200). Внимание: LiteLLM вернул в ответе пароль пользователя — считаем,
-   что пароль мог быть перевыпущен; это ещё одна причина не возвращать `proxy_admin` без смены пароля.
+2. `presentstan` удалён из `/etc/nginx/.htpasswd_litellm` и `/etc/nginx/.htpasswd_codoproject` (если был);
+   пользователь удалён из LiteLLM (`POST /user/delete`, HTTP 200; токенов и членств в teams — 0).
+   OS-пользователя `presentstan` на сервере нет.
+3. `dgutman` — ключ `gluush@gmail.com` закомментирован, затем файл `authorized_keys` убран из
+   `/home/dgutman/.ssh/`; `NOPASSWD: ALL` отключён (`/etc/sudoers.d/dgutman` →
+   `/root/dgutman.sudoers.disabled.20261127_043602`); удалён из групп `docker` и `sudo`;
+   пароль заблокирован (`passwd -l`), login-shell заменён на `/usr/sbin/nologin`; процессов нет.
 4. Ключ оператора `plegkody@gmail.com` не тронут; текущая сессия работает.
 
-Проверка после изменений: в `/root/.ssh/authorized_keys` остался только ключ `plegkody@gmail.com`;
-у `dgutman` активных ключей нет; в группе `docker` только `root`; в LiteLLM `proxy_admin` только
-`plegkody@gmail.com`.
+Проверка после изменений: в `/root/.ssh/authorized_keys` активен только ключ `plegkody@gmail.com`;
+у `dgutman` активных ключей нет, `passwd -S` = `L`, shell `nologin`, групп кроме собственной нет;
+в группе `docker` только `root`; в LiteLLM остался только `plegkody@gmail.com` (`proxy_admin`);
+в nginx — только `admin` (`/ui`) и `plegkody` (`codoproject.ru`).
 
 ### Как вернуть доступ (если понадобится)
 
 ```bash
+# presentstan: ключ
 sed -i 's|^#REVOKED 2026-11-27 # ||' /root/.ssh/authorized_keys
-sed -i 's|^#REVOKED 2026-11-27 # ||' /home/dgutman/.ssh/authorized_keys
-mv /root/dgutman.sudoers.disabled.20261127_043602 /etc/sudoers.d/dgutman
-usermod -aG docker dgutman
 htpasswd /etc/nginx/.htpasswd_litellm presentstan   # и reload nginx
-# LiteLLM: вернуть user_role=proxy_admin через POST /user/update (со сменой пароля)
+# LiteLLM: заново создать пользователя и выдать proxy_admin (POST /user/new)
+# dgutman: ключ, shell, пароль, sudo, docker
+cp /root/dgutman.authorized_keys.disabled.20261127_043602 /home/dgutman/.ssh/authorized_keys
+usermod -s /bin/bash dgutman
+passwd -u dgutman
+usermod -aG sudo,docker dgutman
+mv /root/dgutman.sudoers.disabled.20261127_043602 /etc/sudoers.d/dgutman
 ```
 
 ## 7. Пути, которыми ключ мог утечь (по убыванию вероятности)
