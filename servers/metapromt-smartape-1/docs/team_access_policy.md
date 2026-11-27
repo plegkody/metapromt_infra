@@ -9,6 +9,11 @@
 > `~/.config/opencode/servers.yaml` (ключ `metapromt-prod`), токены вида
 > `{{metapromt-prod.ip}}` резолвятся там. Прикладные детали firewall/контуров —
 > `docs/security.md`, `docs/contours_and_ports.md`.
+>
+> **27.11.2026:** доступы `dgutman` и `presentstan` полностью отозваны на `metapromt-prod` и
+> `metapromt-ruvds-de` (ключи, sudo, `docker`, `adm`, `systemd-journal`, `metapromt-dev`;
+> пароли заблокированы, shell `nologin`). Причина — повторная утечка OpenAI-ключа (инцидент #1594).
+> Возврат доступа — только по явному решению оператора и без root/docker/sudo.
 
 ## 1. Роли
 
@@ -114,7 +119,7 @@ Host smartape-1
 ```
 
 Проверка: `ssh smartape-1 "whoami; hostname"` → должен вернуть вашего пользователя.
-Ключи: Дарья — `gluush@gmail.com`, Игорь — `presentstan@codoproject.ru` (те же, что для
+Ключи: Дарья — `gluush@gmail.com`, Игорь — `presentstan@gmail.com` (те же, что для
 `trendkey`).
 
 ## 6. Управление политикой

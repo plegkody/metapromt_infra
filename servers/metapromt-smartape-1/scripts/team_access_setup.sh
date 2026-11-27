@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# WARNING (2026-11-27): developer access for dgutman/presentstan was revoked (incident #1594).
+# Do not run this script to re-grant access without an explicit operator decision.
 #
 # team_access_setup.sh - idempotent provisioning of developer accounts on the
 # MetaPromt production server (registry key `metapromt-prod`, host `smartape-1`).
@@ -32,7 +34,7 @@ DOCKER="$(command -v docker || echo /usr/bin/docker)"
 
 declare -A DEV_KEYS
 DEV_KEYS[dgutman]="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID3vuKzlZdtlrmZIx36DExAculeBNQ2utCTV/QtveEhA gluush@gmail.com"
-DEV_KEYS[presentstan]="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDdLBgXA6qMJIlgXw0BML4nSxRLBZcTilgmEifLAdv0K presentstan@codoproject.ru"
+DEV_KEYS[presentstan]="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDdLBgXA6qMJIlgXw0BML4nSxRLBZcTilgmEifLAdv0K presentstan@gmail.com"
 
 echo "[1/6] Group ${DEV_GROUP}..."
 getent group "${DEV_GROUP}" >/dev/null || groupadd "${DEV_GROUP}"

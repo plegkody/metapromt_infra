@@ -32,7 +32,7 @@
 ## 3. Векторы утечки (почему ключ мог уплыть)
 
 1. **`644` на секретах** — ключ читал любой локальный пользователь/процесс. `dgutman` имеет
-   `NOPASSWD: ALL`, т.е. фактически root; `presentstan@codoproject.ru` — прямой root-SSH-ключ.
+   `NOPASSWD: ALL`, т.е. фактически root; `presentstan@gmail.com` — прямой root-SSH-ключ.
 2. **Дублирование по 6–7 каталогам** разных приложений — одна утёкшая копия = весь ключ.
 3. **Сырой ключ использовался приложениями напрямую** (`codoai_corp`), минуя LiteLLM и его учёт
    расходов, — такие траты не видны в `LiteLLM_SpendLogs`.
@@ -121,7 +121,7 @@ cooldown.
 - [ ] **Бюджеты виртуальных ключей LiteLLM** — у клиентских ключей сейчас `models={*}`, `max_budget=NULL`
       (неограниченно). Проставить `max_budget` + `budget_duration`, сузить набор моделей.
 - [ ] **Привилегии `dgutman`** — `sudo NOPASSWD: ALL` + собственный SSH-ключ. Убрать/понизить.
-- [ ] Проверить легитимность root-ключа `presentstan@codoproject.ru` в `/root/.ssh/authorized_keys`.
+- [ ] Проверить легитимность root-ключа `presentstan@gmail.com` в `/root/.ssh/authorized_keys`.
 - [ ] Периодическая сверка расходов OpenAI ↔ LiteLLM и ротация ключей (по решению оператора — позже).
 
 ## 7. Разница между `dgutman` и `presentstan`
@@ -129,7 +129,7 @@ cooldown.
 - `dgutman` — **локальный пользователь ОС** (`/home/dgutman`, shell `/bin/bash`, SSH-ключ
   `gluush@gmail.com`) с правом `sudo NOPASSWD: ALL`, т.е. полный root без пароля, но действия
   атрибутируются пользователю `dgutman` в логах sudo.
-- `presentstan@codoproject.ru` — **не пользователь ОС**, а комментарий к публичному ключу в
+- `presentstan@gmail.com` — **не пользователь ОС**, а комментарий к публичному ключу в
   `/root/.ssh/authorized_keys`. Это прямой вход под `root` (без sudo и без отдельной учётки),
   поэтому фактически шире и хуже атрибутируется.
 

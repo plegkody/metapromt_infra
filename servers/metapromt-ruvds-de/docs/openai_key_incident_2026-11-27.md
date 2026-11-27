@@ -15,7 +15,7 @@
 - Ключ расшифровывается из БД, потому что `LITELLM_SALT_KEY` не задан → солью служит
   `LITELLM_MASTER_KEY`, который лежит в `/srv/litellm/.env` (600 root) и не менялся с июня.
 - Успешные SSH-входы после смены ключа: оператор (ключ `plegkody@gmail.com`), ключ
-  `presentstan@codoproject.ru` (в т.ч. 225 входов и входы с OVH-адресов), `dgutman`
+  `presentstan@gmail.com` (в т.ч. 225 входов и входы с OVH-адресов), `dgutman`
   (ключ `gluush@gmail.com`, Cherry Servers Frankfurt, 24.11.2026 06:17–09:30).
 - `dgutman` был в группе `docker` и имел `sudo NOPASSWD: ALL` = фактический root.
   `presentstan` был `proxy_admin` в LiteLLM = мог читать provider-credentials.
@@ -59,19 +59,30 @@
 - `LITELLM_MASTER_KEY` не менялся с июня 2026 (зафиксировано в аудите 18.06.2026) и один раз
   выводился в терминал (`echo $LITELLM_MASTER_KEY`, `echo "LITELLM_MASTER_KEY: '...'"` в
   `/root/.bash_history`) — если этот вывод попадал в чат/скриншот/лог, ключ мог утечь.
-- В `/root` лежит старый дамп `litellm_db_backup_20260409_162700.dump` (11 МБ) с правами **644**
-  (читается любым локальным пользователем).
+- В `/root` лежал старый дамп `litellm_db_backup_20260409_162700.dump` (11 МБ) с правами **644**
+  (читался любым локальным пользователем). 27.11.2026 дампы перенесены в `/root/secure_backups`
+  (700), файлы — 600.
 
 ## 4. Кто имел доступ (до отзыва 27.11.2026)
 
 | Субъект | Доступ | Эффективные права |
 |---|---|---|
 | `plegkody@gmail.com` | root SSH-ключ; LiteLLM `proxy_admin` | полный |
-| `presentstan@codoproject.ru` | **root SSH-ключ** в `/root/.ssh/authorized_keys`; LiteLLM `proxy_admin`; nginx basic auth `/ui` | полный root + чтение credentials через UI/API |
+| `presentstan@gmail.com` | **root SSH-ключ** в `/root/.ssh/authorized_keys`; LiteLLM `proxy_admin`; nginx basic auth `/ui` | полный root + чтение credentials через UI/API |
 | `dgutman` (gluush@gmail.com) | SSH-ключ; `sudo NOPASSWD: ALL`; группа `docker` | фактический root (docker = root, sudo = root) |
 | `default_user_id` | LiteLLM `proxy_admin` (системный) | полный в LiteLLM |
 
 `docker`-группа: `docker:x:999:root,dgutman` (до отзыва).
+
+**Идентификатор.** SSH-ключ этого пользователя исторически был подписан неверным адресом с домена
+`codoproject.ru`; фактический адрес — `presentstan@gmail.com` (Игорь). 27.11.2026 комментарий ключа
+на сервере и упоминания в документах исправлены на `presentstan@gmail.com`; бэкап `authorized_keys`
+сохраняет исходный комментарий как историю.
+
+**Имя хоста.** `ruvds-f1bet` — имя, выданное провайдером RUVDS (записано в `/etc/hostname` и
+`/etc/hosts`), оно было таким с момента выдачи VM. `ruvds-de` / `metapromt-ruvds-de` — логическое
+имя в нашем реестре и алиасах, а не hostname. Переименование hostname не делалось: оно затрагивает
+почтовый стек (Exim), панель ISPmanager, сертификаты и мониторинг.
 
 ## 5. Журнал логинов (что вообще есть)
 
@@ -80,26 +91,27 @@
 - **sudo:** `journalctl _COMM=sudo` (появится только если включат auditd — сейчас есть только факты запуска sudo).
 - **nginx:** `/var/log/nginx/litellm_access.log` (кто ходил в LiteLLM API/UI).
 - **LiteLLM:** `LiteLLM_SpendLogs`, `LiteLLM_VerificationToken`, `LiteLLM_UserTable`.
-- **auditd не установлен/неактивен** → нет журнала чтения файлов и выполненных команд. Это главный
-  пробел: сейчас нельзя доказать, кто читал `.env` или выгружал credential.
+- **auditd:** был не установлен. 27.11.2026 установлен и включён; правила на `.env`, `config.yaml`,
+  `docker-compose.yml`, `/root/.ssh/authorized_keys`, `/etc/sudoers.d`, `pg_hba.conf` и на запуск
+  `psql`/`docker`/`sudo` (юнит `litellm-audit-rules.service`, т.к. у `auditd.service` стоит
+  `ProtectHome=true` и его `ExecStartPost` не видит `/root`).
 
 Успешные SSH-входы с 15.11.2026 (по ключам и IP):
 
 | Ключ | IP | Гео | Входов | Период |
 |---|---|---|---|---|
-| `plegkody@gmail.com` | 46.138.147.154 | MGTS, Москва | 225* | 17.11–26.11 |
 | `plegkody@gmail.com` | 127.0.0.1 | локально (туннели/скрипты) | 85 | 19.11–24.11 |
 | `plegkody@gmail.com` | 46.31.24.232 | Москва | 11 | 23.11–27.11 |
 | `plegkody@gmail.com` | 31.148.139.54 / 176.97.135.212 | Москва / Одинцово | 3 | 19–20.11 |
-| `presentstan@codoproject.ru` | 46.138.147.154 | MGTS, Москва | (входит в 225*) | 17.11–26.11 |
-| `presentstan@codoproject.ru` | 57.129.127.72 / 57.129.126.25 | **OVH Frankfurt (proxy/hosting)** | 17 | 20.11, 26.11 |
-| `presentstan@codoproject.ru` | 57.131.43.200 / 146.59.12.153 | **OVH Milan / Warsaw (proxy)** | 2 | 15.11, 19.11 |
+| `presentstan@gmail.com` | 46.138.147.154 | MGTS, Москва | 225 | 17.11–26.11 |
+| `presentstan@gmail.com` | 57.129.127.72 / 57.129.126.25 | **OVH Frankfurt (proxy/hosting)** | 17 | 20.11, 26.11 |
+| `presentstan@gmail.com` | 57.131.43.200 / 146.59.12.153 | **OVH Milan / Warsaw (proxy)** | 2 | 15.11, 19.11 |
 | `gluush@gmail.com` (dgutman) | 185.191.118.89 / 88.216.74.36 | **Cherry Servers, Frankfurt** | 6 | 24.11 06:17–09:30 |
 
-\* Обе строки для 46.138.147.154 относятся к одному и тому же набору из 225 входов: по журналу
-все они выполнены ключом `presentstan@codoproject.ru`. Второй ключ (`plegkody`) с этого IP в
-выборке не встречается. То есть либо оператор пользуется ключом с комментарием presentstan,
-либо этим ключом пользуется сам presentstan — это нужно подтвердить у оператора.
+Все 225 входов с 46.138.147.154 выполнены ключом `presentstan@gmail.com`; ключ оператора
+(`plegkody@gmail.com`) с этого IP в выборке не встречается. То есть либо оператор пользовался
+ключом с комментарием presentstan, либо этим ключом пользовался сам presentstan — это нужно
+подтвердить у оператора.
 
 Брутфорс: ~75 тыс. неуспешных попыток в журнале fail2ban sshd; успешных входов с посторонних IP,
 кроме перечисленных, нет.
@@ -113,7 +125,7 @@
 - `/root/htpasswd_litellm.bak.20261127_043602`
 
 Действия (полный отзыв, 27.11.2026):
-1. `presentstan@codoproject.ru` — строка в `/root/.ssh/authorized_keys` закомментирована (`#REVOKED 2026-11-27 #`).
+1. `presentstan@gmail.com` — строка в `/root/.ssh/authorized_keys` закомментирована (`#REVOKED 2026-11-27 #`).
 2. `presentstan` удалён из `/etc/nginx/.htpasswd_litellm` и `/etc/nginx/.htpasswd_codoproject` (если был);
    пользователь удалён из LiteLLM (`POST /user/delete`, HTTP 200; токенов и членств в teams — 0).
    OS-пользователя `presentstan` на сервере нет.
@@ -241,7 +253,28 @@ find /srv /root /tmp -maxdepth 3 \( -name '.env*' -o -name '*pgpass*' -o -name '
 
 ## 10. Открытые вопросы
 
-- Подтвердить у оператора, кому принадлежит ключ с комментарием `presentstan@codoproject.ru`
-  (им пользовались 225 раз с московского MGTS-IP и с OVH-прокси).
+- Подтвердить у оператора, кому принадлежит ключ `presentstan@gmail.com` (225 входов с московского
+  MGTS-IP и входы с OVH-прокси).
 - Нужен ли `dgutman`/`presentstan` доступ в принципе и в каком объёме (только деплой? только чтение?).
 - Кто и когда получит новый ключ OpenAI и в каком проекте он будет заведён.
+
+## 11. Дополнительно выполнено 27.11.2026 (P1)
+
+- **auditd** установлен, включён в автозапуск; правила применены юнитом `litellm-audit-rules.service`
+  (9 правил: чтение `.env`/`config.yaml`, `authorized_keys`, `sudoers.d`, `pg_hba.conf`, запуск
+  `psql`/`docker`/`sudo`). Проверено: чтение `.env` и запуск `sudo` попадают в `audit.log`.
+- **Копии секретов убраны:** удалены `/tmp/pgpass`, `/tmp/pgpass2`, `/tmp/pginfo` и `/tmp/pgpass.py`;
+  дампы `litellm_db` перенесены в `/root/secure_backups` (700), файлы 600.
+- **Права:** `config.yaml` → 640; `/srv/n8n/.env` → 600.
+- **UFW:** `deny 1500/tcp` (v4+v6); правило `allow 5678/tcp` удалено.
+- **n8n:** остановлен, `restart="no"` в `/srv/n8n/docker-compose.yml` (бэкап в `/root`), порт 5678
+  не слушается; код и данные остались.
+- **Идентификатор:** исправлен SSH-ключ presentstan — ошибочный адрес с домена codoproject.ru заменён
+  на `presentstan@gmail.com` в `/root/.ssh/authorized_keys` и в документах.
+- **Те же доступы отозваны на `metapromt-prod`** (27.11.2026): `dgutman` и `presentstan` удалены из
+  групп `docker`, `adm`, `systemd-journal`, `metapromt-dev`, ключи в `/home/*/.ssh/authorized_keys`
+  закомментированы, пароли заблокированы, shell → `nologin`, активная сессия `dgutman` завершена.
+  Root-ключа `presentstan` на prod не было. Детали — `servers/metapromt-smartape-1/{server.md,docs/action_log.md}`.
+- **Важно:** `/tmp/pgpass.py` содержал пароль PostgreSQL в открытом виде и был доступен локальным
+  пользователям. Пароль пользователя `plegkody` в БД **рекомендуется сменить** (отдельный пункт плана).
+
