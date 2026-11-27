@@ -1,0 +1,240 @@
+# Инцидент 27.11.2026 — повторная кража OpenAI-ключа (вызовы в обход LiteLLM)
+
+**Дата разбора:** 27.11.2026
+**Сервер:** `metapromt-ruvds-de` (ruvds-de, 195.133.94.48)
+**Статус:** текущий ключ OpenAI скомпрометирован; доступы разработчиков временно отозваны.
+
+## 1. TL;DR
+
+- 23.11.2026 ключ OpenAI был убран из `.env`/`config.yaml` и оставлен только в БД LiteLLM
+  (credential `metapromt_openai`, зашифрован). Тем не менее **24–26.11.2026** в кабинете OpenAI
+  появились траты на модели, которых нет в LiteLLM, в первую очередь `gpt-6-astra` ($19.70).
+- В `LiteLLM_SpendLogs` за ноябрь **нет вызовов `gpt-6*`** (единственные 2 строки — от 03.10.2026,
+  spend = 0). Значит, **ключ используют напрямую в api.openai.com, минуя LiteLLM**. Ограничение
+  списка моделей внутри LiteLLM такие вызовы не останавливает и не видит.
+- Ключ расшифровывается из БД, потому что `LITELLM_SALT_KEY` не задан → солью служит
+  `LITELLM_MASTER_KEY`, который лежит в `/srv/litellm/.env` (600 root) и не менялся с июня.
+- Успешные SSH-входы после смены ключа: оператор (ключ `plegkody@gmail.com`), ключ
+  `presentstan@codoproject.ru` (в т.ч. 225 входов и входы с OVH-адресов), `dgutman`
+  (ключ `gluush@gmail.com`, Cherry Servers Frankfurt, 24.11.2026 06:17–09:30).
+- `dgutman` был в группе `docker` и имел `sudo NOPASSWD: ALL` = фактический root.
+  `presentstan` был `proxy_admin` в LiteLLM = мог читать provider-credentials.
+- 27.11.2026 доступы `dgutman` (SSH-ключ, sudo, docker) и `presentstan` (SSH-ключ, nginx basic auth,
+  роль proxy_admin) **временно отозваны**. Бэкапы сохранены, команды возврата — в §6.
+
+## 2. Факты из кабинета OpenAI
+
+| Модель | Расход |
+|---|---|
+| `gpt-6-astra` | $19.70 |
+| `gpt-5.4` | $1.73 |
+| `gpt-6-sol` | $1.46 |
+| `gpt-5.4-mini` | $1.11 |
+| `gpt-5.6-sol` | $1.05 |
+| `gpt-6.1-terra` | $0.50 |
+
+Итого по организации: **$100.45 из лимита $200**. Окно — 24–26.11.2026.
+
+Сопоставление с LiteLLM (`/model/info`, 27.11.2026): в шлюзе есть только
+`deepseek-v4-flash`, `gpt-5.2`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.5`,
+`openrouter/google/gemini-3.5-flash`, `openrouter/z-ai/glm-5.3-flash`, `perplexity/sonar`,
+`perplexity/sonar-pro`, `text-embedding-3-large`, `text-embedding-3-small`, `whisper-1`.
+Моделей `gpt-6-astra` / `gpt-6-sol` / `gpt-6.1-terra` / `gpt-5.6-sol` **нет**.
+
+`LiteLLM_SpendLogs` по дням (легитимный трафик через шлюз): 21.11 — $1.34, 22.11 — $5.05,
+23.11 — $2.42, 24.11 — $1.68, 25.11 — $1.20, 26.11 — $1.19. Траты `gpt-6-astra` в этих суммах
+отсутствуют → они шли мимо шлюза.
+
+## 3. Где сейчас лежит ключ и как он «зашифрован»
+
+- `LiteLLM_CredentialsTable` → `metapromt_openai` (единственное место, плюс, возможно, копии в
+  бэкапах/дампах).
+- `.env` LiteLLM: `LITELLM_MASTER_KEY`, `DATABASE_URL`, `UI_*`, `LITELLM_JWT_SECRET`, `STORE_MODEL_IN_DB`.
+  Провайдерских ключей в `.env` и `config.yaml` нет (проверено). Права — `600 root`.
+- `LITELLM_SALT_KEY` **не задан**. По документации LiteLLM в этом случае солью для шифрования
+  credentials выступает `LITELLM_MASTER_KEY`.
+  **Следствие:** любой, у кого есть дамп `litellm_db` **и** master key (или root на сервере),
+  расшифровывает credential. Это не «шифрование от администратора», а защита только от утечки
+  одного из двух артефактов.
+- `LITELLM_MASTER_KEY` не менялся с июня 2026 (зафиксировано в аудите 18.06.2026) и один раз
+  выводился в терминал (`echo $LITELLM_MASTER_KEY`, `echo "LITELLM_MASTER_KEY: '...'"` в
+  `/root/.bash_history`) — если этот вывод попадал в чат/скриншот/лог, ключ мог утечь.
+- В `/root` лежит старый дамп `litellm_db_backup_20260409_162700.dump` (11 МБ) с правами **644**
+  (читается любым локальным пользователем).
+
+## 4. Кто имел доступ (до отзыва 27.11.2026)
+
+| Субъект | Доступ | Эффективные права |
+|---|---|---|
+| `plegkody@gmail.com` | root SSH-ключ; LiteLLM `proxy_admin` | полный |
+| `presentstan@codoproject.ru` | **root SSH-ключ** в `/root/.ssh/authorized_keys`; LiteLLM `proxy_admin`; nginx basic auth `/ui` | полный root + чтение credentials через UI/API |
+| `dgutman` (gluush@gmail.com) | SSH-ключ; `sudo NOPASSWD: ALL`; группа `docker` | фактический root (docker = root, sudo = root) |
+| `default_user_id` | LiteLLM `proxy_admin` (системный) | полный в LiteLLM |
+
+`docker`-группа: `docker:x:999:root,dgutman` (до отзыва).
+
+## 5. Журнал логинов (что вообще есть)
+
+Единого журнала «доступов любым способом» нет. Есть:
+- **SSH/сессии:** `journalctl -u ssh`, `/var/log/auth.log` (ротация), `last`/`lastlog` (wtmp).
+- **sudo:** `journalctl _COMM=sudo` (появится только если включат auditd — сейчас есть только факты запуска sudo).
+- **nginx:** `/var/log/nginx/litellm_access.log` (кто ходил в LiteLLM API/UI).
+- **LiteLLM:** `LiteLLM_SpendLogs`, `LiteLLM_VerificationToken`, `LiteLLM_UserTable`.
+- **auditd не установлен/неактивен** → нет журнала чтения файлов и выполненных команд. Это главный
+  пробел: сейчас нельзя доказать, кто читал `.env` или выгружал credential.
+
+Успешные SSH-входы с 15.11.2026 (по ключам и IP):
+
+| Ключ | IP | Гео | Входов | Период |
+|---|---|---|---|---|
+| `plegkody@gmail.com` | 46.138.147.154 | MGTS, Москва | 225* | 17.11–26.11 |
+| `plegkody@gmail.com` | 127.0.0.1 | локально (туннели/скрипты) | 85 | 19.11–24.11 |
+| `plegkody@gmail.com` | 46.31.24.232 | Москва | 11 | 23.11–27.11 |
+| `plegkody@gmail.com` | 31.148.139.54 / 176.97.135.212 | Москва / Одинцово | 3 | 19–20.11 |
+| `presentstan@codoproject.ru` | 46.138.147.154 | MGTS, Москва | (входит в 225*) | 17.11–26.11 |
+| `presentstan@codoproject.ru` | 57.129.127.72 / 57.129.126.25 | **OVH Frankfurt (proxy/hosting)** | 17 | 20.11, 26.11 |
+| `presentstan@codoproject.ru` | 57.131.43.200 / 146.59.12.153 | **OVH Milan / Warsaw (proxy)** | 2 | 15.11, 19.11 |
+| `gluush@gmail.com` (dgutman) | 185.191.118.89 / 88.216.74.36 | **Cherry Servers, Frankfurt** | 6 | 24.11 06:17–09:30 |
+
+\* Обе строки для 46.138.147.154 относятся к одному и тому же набору из 225 входов: по журналу
+все они выполнены ключом `presentstan@codoproject.ru`. Второй ключ (`plegkody`) с этого IP в
+выборке не встречается. То есть либо оператор пользуется ключом с комментарием presentstan,
+либо этим ключом пользуется сам presentstan — это нужно подтвердить у оператора.
+
+Брутфорс: ~75 тыс. неуспешных попыток в журнале fail2ban sshd; успешных входов с посторонних IP,
+кроме перечисленных, нет.
+
+## 6. Что сделано 27.11.2026 (временно отозваны доступы)
+
+Бэкапы (на сервере):
+- `/root/authorized_keys.bak.20261127_043602`
+- `/home/dgutman/authorized_keys.bak.20261127_043602`
+- `/root/dgutman.sudoers.bak.20261127_043602`
+- `/root/htpasswd_litellm.bak.20261127_043602`
+
+Действия:
+1. `presentstan@codoproject.ru` — строка в `/root/.ssh/authorized_keys` закомментирована (`#REVOKED 2026-11-27 #`).
+2. `dgutman` — ключ `gluush@gmail.com` закомментирован; `NOPASSWD: ALL` отключён
+   (`/etc/sudoers.d/dgutman` → `/root/dgutman.sudoers.disabled.20261127_043602`); удалён из группы `docker`.
+3. `presentstan` удалён из `/etc/nginx/.htpasswd_litellm`; роль в LiteLLM понижена до `internal_user`
+   (`POST /user/update`, HTTP 200). Внимание: LiteLLM вернул в ответе пароль пользователя — считаем,
+   что пароль мог быть перевыпущен; это ещё одна причина не возвращать `proxy_admin` без смены пароля.
+4. Ключ оператора `plegkody@gmail.com` не тронут; текущая сессия работает.
+
+Проверка после изменений: в `/root/.ssh/authorized_keys` остался только ключ `plegkody@gmail.com`;
+у `dgutman` активных ключей нет; в группе `docker` только `root`; в LiteLLM `proxy_admin` только
+`plegkody@gmail.com`.
+
+### Как вернуть доступ (если понадобится)
+
+```bash
+sed -i 's|^#REVOKED 2026-11-27 # ||' /root/.ssh/authorized_keys
+sed -i 's|^#REVOKED 2026-11-27 # ||' /home/dgutman/.ssh/authorized_keys
+mv /root/dgutman.sudoers.disabled.20261127_043602 /etc/sudoers.d/dgutman
+usermod -aG docker dgutman
+htpasswd /etc/nginx/.htpasswd_litellm presentstan   # и reload nginx
+# LiteLLM: вернуть user_role=proxy_admin через POST /user/update (со сменой пароля)
+```
+
+## 7. Пути, которыми ключ мог утечь (по убыванию вероятности)
+
+1. **Человек с root/эквивалентом** (dgutman через sudo/docker; presentstan через root-ключ):
+   читает `/srv/litellm/.env` → master key, затем `psql litellm_db` → расшифровывает
+   `metapromt_openai`. Временная корреляция: вход `dgutman` 24.11 06:17, траты начинаются 24.11.
+2. **Человек с LiteLLM `proxy_admin`** (presentstan): UI/API `/credentials` или `/model/info`
+   позволяют увидеть/выгрузить provider credentials, не заходя по SSH. `/ui` был закрыт по IP,
+   но API доступен по HTTPS с валидным admin-ключом.
+3. **Дамп БД + master key**: старый дамп `litellm_db` (644) и `.env` (600) — если копия дампа
+   уходила наружу/в бэкап, credential расшифровывается при известном master key (SALT не задан).
+4. **Долгоживущий/устаревший образ LiteLLM** (`rollback-local`, 1.81.1): известно много CVE и
+   постоянное сканирование 443. RCE/чтение env в контейнере = master key + DATABASE_URL.
+5. **n8n**: `/n8n/` опубликован без basic auth (по аудиту), контейнер имеет доступ к своей БД;
+   компрометация n8n = код-исполнение на сервере и доступ к его кредам.
+6. **ISPmanager (1500)** слушает `0.0.0.0`; UFW сейчас закрывает, но при отключении UFW (как 17.08)
+   панель с root-доступом окажется в интернете.
+7. **Локальные артефакты**: `/tmp/pgpass`, `/tmp/pgpass2`, `/tmp/pginfo` (644, пароль БД LiteLLM),
+   `/root/litellm_db_backup_*.dump` (644), `echo $LITELLM_MASTER_KEY` в истории. Любой локальный
+   пользователь читает `/tmp`, а history — root.
+8. **Утечка через людей/каналы**: скриншоты, чат, тикеты, репозитории, `.env` в других проектах.
+   (Проверено: в `/srv`, `/root`, `/home`, `/etc` реальных `sk-proj-…` нет, кроме заглушки
+   `sk-proj-........` в `.env.example`.)
+9. **Прямое использование ключа после кражи** — уже наблюдается: вызовы `gpt-6-astra` идут не через
+   LiteLLM, поэтому ни шлюз, ни его лимиты их не видят.
+
+## 8. Рекомендации
+
+### P0 — сделать немедленно
+
+1. **Отозвать текущий ключ в OpenAI и выпустить новый.** Пока ключ жив, траты продолжаются.
+   Новый ключ заводить только после закрытия путей (п. P1), иначе он утечёт так же.
+2. В OpenAI: отдельный **project** под LiteLLM, **project budget + месячный лимит + алерты**
+   (например, $50/мес, алерт на 50% и 80%), и по возможности ограничить модели проекта.
+   Это единственная мера, которая ограничивает ущерб даже при повторной краже.
+3. Оставить доступы `dgutman`/`presentstan` отозванными до выяснения; при возврате — только
+   по принципу минимальных прав (без `NOPASSWD: ALL`, без `docker`, без `proxy_admin`).
+
+### P1 — закрыть извлечение ключа (эта неделя)
+
+4. **Задать `LITELLM_SALT_KEY`** (отдельный сильный секрет, не равный master key) и **сменить
+   `LITELLM_MASTER_KEY`**. Порядок: остановить LiteLLM → выставить оба в `.env` (600) → пересоздать
+   контейнер → заново ввести ВСЕ credentials (DeepSeek, Perplexity, OpenAI) — при смене соли старые
+   значения перестанут расшифровываться. Все виртуальные ключи при смене master key нужно
+   перевыпустить/обновить у потребителей (платформа, n8n) — планировать окно.
+5. **Убрать `dgutman` из `docker`** (уже сделано) и **никогда не давать `docker` разработчикам**:
+   членство в группе `docker` = root.
+6. **Удалить/переместить локальные копии секретов**: `/tmp/pgpass*`, `/tmp/pginfo`; дампы
+   `litellm_db` — в каталог `700` и только там, где нужно. Права на дампы — `600`.
+7. **Включить auditd** на `/srv/litellm/.env`, `/srv/litellm/config.yaml`, `/srv/litellm/docker-compose.yml`,
+   `/var/lib/postgresql`, а также правила на `execve` для `sudo`/`sshd`/`psql`/`docker`.
+   Это даст журнал «кто читал секреты и что запускал» — сейчас его нет.
+8. **Ограничить SSH по источникам** (`AllowUsers root@<IP оператора>`, либо `Match Address`),
+   включить `AuthenticationMethods publickey`, убрать root-ключи, кроме личного ключа оператора.
+9. **Проверить n8n**: закрыть `/n8n/` basic auth или IP-allowlist, обновить образ, проверить,
+   что в credentials n8n нет ключей провайдеров.
+10. **Закрыть ISPmanager 1500** (UFW deny/allow from operator IP) и закрепить «один файрвол — UFW»
+    (boot-hook ISPmanager уже отключён; следить health-check'ом).
+
+### P2 — устойчивость и наблюдаемость
+
+11. **Сверка расходов OpenAI ↔ LiteLLM**: ежедневный скрипт сравнивает spend OpenAI (Usage API)
+    с `LiteLLM_SpendLogs`; расхождение = вызовы мимо шлюза → алерт. Это ловит повтор кражи в день,
+    а не через неделю.
+12. **Алерты OpenAI** на аномалии по моделям, которых нет в LiteLLM (например, `gpt-6-*`).
+13. **Обновить образ LiteLLM** `rollback-local` → актуальный stable (задача #136), затем регулярно.
+14. **Бюджеты виртуальных ключей**: у 112 ключей `max_budget = NULL`; проставить лимиты и сузить
+    набор моделей (это не спасёт от прямого использования OpenAI-ключа, но ограничит злоупотребление
+    самим LiteLLM).
+15. **Убрать `network_mode: host`** у LiteLLM (пробросить только `127.0.0.1:4000`) — уменьшает
+    поверхность и упрощает изоляцию.
+16. **WireGuard/VPN** для админ-доступа вместо открытого 22/1500.
+17. Ротация ключей провайдеров по расписанию и хранение в одном месте (Vault/аналоги), без копий
+    в `/tmp`, истории и репозиториях.
+
+## 9. Проверки
+
+```bash
+# 1) Провайдерских ключей нет в файлах LiteLLM (только имена переменных)
+cut -d= -f1 /srv/litellm/.env
+grep -nE 'api_key' /srv/litellm/config.yaml   # ожидаем пусто
+
+# 2) В LiteLLM-логах нет gpt-6 (значит вызовы мимо шлюза)
+sudo -u postgres psql -d litellm_db -tAc \
+ "select \"startTime\", model, spend from \"LiteLLM_SpendLogs\" where model ilike 'gpt-6%' or model ilike '%astra%';"
+
+# 3) Кто мог читать .env (после auditd)
+ausearch -k litellm_env -ts today | tail -50
+
+# 4) Успешные SSH-входы
+journalctl -u ssh --since today | grep Accepted
+
+# 5) Права на секреты
+find /srv /root /tmp -maxdepth 3 \( -name '.env*' -o -name '*pgpass*' -o -name '*.dump' \) \
+  -printf '%m %u:%g %p\n'
+```
+
+## 10. Открытые вопросы
+
+- Подтвердить у оператора, кому принадлежит ключ с комментарием `presentstan@codoproject.ru`
+  (им пользовались 225 раз с московского MGTS-IP и с OVH-прокси).
+- Нужен ли `dgutman`/`presentstan` доступ в принципе и в каком объёме (только деплой? только чтение?).
+- Кто и когда получит новый ключ OpenAI и в каком проекте он будет заведён.
