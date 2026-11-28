@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# WARNING (2026-11-27): developer access for dgutman/presentstan was revoked (incident #1594).
-# Do not run this script to re-grant access without an explicit operator decision.
+# NOTE (2026-11-27): dgutman/presentstan access was revoked on ruvds-de and restored on prod only
+# (incident #1594). On ruvds-de it stays revoked. Do not grant access there without an explicit
+# operator decision; prod grants are allowed, but review the policy (no root/docker/sudo).
 #
 # team_access_setup.sh - idempotent provisioning of developer accounts on the
 # MetaPromt production server (registry key `metapromt-prod`, host `smartape-1`).

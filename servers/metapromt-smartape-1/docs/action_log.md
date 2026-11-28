@@ -333,3 +333,17 @@ SSH-харденинг M3) будут добавляться сюда по ме�
   `plegkody`; `ssh-keygen -lf` — активных ключей нет.
 - Ссылки: инцидент #1594; `metapromt-ruvds-de/docs/openai_key_incident_2026-11-27.md`;
   `docs/team_access_policy.md`.
+
+## 27.11.2026 - восстановление доступов разработчиков на prod
+
+### 27.11.2026 ~09:30 MSK - dgutman/presentstan: доступ на prod возвращён
+- Кто/откуда: агент; `plegkody` (`sudo`).
+- Зачем: по запросу оператора вернуть доступы на прод (на `ruvds-de` остаются отозванными).
+- Что: ключи восстановлены из `/root/dgutman.authorized_keys.bak.20261127_082311` и
+  `/root/presentstan.authorized_keys.bak.20261127_082311`; shell `/bin/bash`; группы `docker`, `adm`,
+  `systemd-journal`, `metapromt-dev`; комментарий ключа presentstan исправлен на `presentstan@gmail.com`.
+- Пароли остаются заблокированы (аккаунты без пароля, вход по ключу). Sudoers-записей у них нет.
+- Проверка: `ssh-keygen -lf` — ключи активны; `id` — группы возвращены; `getent group docker` —
+  `plegkody,dgutman,presentstan`; `getent passwd` — shell `/bin/bash`.
+- Внимание: `docker` = root; это первое, что нужно урезать при пересмотре политики доступов.
+- Ссылки: инцидент #1594; `metapromt-ruvds-de/docs/openai_key_incident_2026-11-27.md`.
