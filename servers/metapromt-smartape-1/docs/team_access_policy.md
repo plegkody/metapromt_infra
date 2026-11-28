@@ -11,7 +11,7 @@
 > `docs/security.md`, `docs/contours_and_ports.md`.
 >
 > **27.11.2026:** доступы `dgutman` и `presentstan` отзывались на `metapromt-prod` и
-> `metapromt-ruvds-de` (инцидент #1594). На `metapromt-prod` доступы восстановлены 27.11.2026
+> `metapromt-ruvds-de` (инцидент #1594). На `metapromt-prod` доступы восстановлены 28.11.2026
 > по решению оператора (ключи, shell, `docker`, `adm`, `systemd-journal`, `metapromt-dev`);
 > на `metapromt-ruvds-de` остаются отозванными. Политика пересматривается: цель — без root/docker/sudo.
 

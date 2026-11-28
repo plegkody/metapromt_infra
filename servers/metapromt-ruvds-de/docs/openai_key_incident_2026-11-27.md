@@ -275,7 +275,7 @@ find /srv /root /tmp -maxdepth 3 \( -name '.env*' -o -name '*pgpass*' -o -name '
   групп `docker`, `adm`, `systemd-journal`, `metapromt-dev`, ключи в `/home/*/.ssh/authorized_keys`
   закомментированы, пароли заблокированы, shell → `nologin`, активная сессия `dgutman` завершена.
   Root-ключа `presentstan` на prod не было. Детали — `servers/metapromt-smartape-1/{server.md,docs/action_log.md}`.
-- **27.11.2026 ~09:30 доступы на `metapromt-prod` восстановлены** по запросу оператора: ключи из
+- **28.11.2026 ~16:29 доступы на `metapromt-prod` восстановлены** по запросу оператора: ключи из
   бэкапов `/root/*.authorized_keys.bak.20261127_082311`, shell `/bin/bash`, группы
   `docker,adm,systemd-journal,metapromt-dev`; комментарий ключа presentstan исправлен на
   `presentstan@gmail.com`. На `ruvds-de` доступ остаётся отозванным. Пароли остаются заблокированы —
@@ -290,15 +290,15 @@ find /srv /root /tmp -maxdepth 3 \( -name '.env*' -o -name '*pgpass*' -o -name '
   временный файл на сервере и локальная копия удалены. Урок: после PATCH credential нужен рестарт
   контейнера — LiteLLM кэширует старый ключ и иначе отдаёт 401 `token_invalidated`.
 
-## 12. Хронология действий 27.11.2026 (MSK)
+## 12. Хронология действий 27–28.11.2026 (MSK)
 
 | Время | Что сделано |
 |---|---|
-| 07:36–07:52 | `ruvds-de`: полностью отозваны доступы `dgutman` (ключ, sudo, docker, sudo-группа, пароль, shell `nologin`) и `presentstan` (root-ключ, nginx basic auth, пользователь удалён из LiteLLM). Бэкапы в `/root/*.bak.20261127_043602`. |
-| 07:51 | Починен SSH-канал `metapromt-ruvds-de`: `127.0.0.4` недостижим локально (AdGuard WFP) → `127.0.0.1:22023`, туннель через `ruvds-de-direct`; `ssh ruvds-de` работает. |
-| 08:15–08:25 | `metapromt-prod`: отозваны доступы `dgutman` и `presentstan` (ключи, группы `docker/adm/systemd-journal/metapromt-dev`, пароли, shell `nologin`, активная сессия завершена). Бэкапы `/root/*.bak.20261127_082311`. |
-| 08:20 | P1: установлен/включён `auditd` (9 правил, отдельный юнит `litellm-audit-rules.service`); удалены `/tmp/pgpass*`, `/tmp/pginfo`, `/tmp/pgpass.py`; дампы `litellm_db` → `/root/secure_backups` (600); `config.yaml` 640, `n8n/.env` 600; `ufw deny 1500/tcp`; n8n остановлен, `restart="no"`, UFW 5678 удалён; исправлен идентификатор presentstan. |
-| 08:35 | P1.2a: сменён пароль PostgreSQL `plegkody`; обновлены 7 env-файлов и `/root/.pgpass`; LiteLLM пересоздан; старый пароль отклоняется. Новый — `/root/secure_backups/pg_plegkody_20261127.txt` (600). |
-| 08:45–08:52 | P0 (ключ): старый ключ OpenAI отозван оператором; новый записан в credential `metapromt_openai` (`PATCH` + пересоздание контейнера); проверено `v1/embeddings` → 200; значение не логировалось; временный и локальный файлы удалены. |
-| 09:20–09:25 | Проверка доступности прода: 200 с трёх точек, 0 ответов 5xx; зафиксирован один кратковременный TLS-стол ~19 с с этой машины (после — 3/3 быстро). |
-| 09:30 | По запросу оператора доступы `dgutman` и `presentstan` **восстановлены только на `metapromt-prod`** (ключи, shell, группы). На `ruvds-de` остаются отозванными. |
+| 27.11 07:36–07:52 | `ruvds-de`: полностью отозваны доступы `dgutman` (ключ, sudo, docker, sudo-группа, пароль, shell `nologin`) и `presentstan` (root-ключ, nginx basic auth, пользователь удалён из LiteLLM). Бэкапы в `/root/*.bak.20261127_043602`. |
+| 27.11 07:51 | Починен SSH-канал `metapromt-ruvds-de`: `127.0.0.4` недостижим локально (AdGuard WFP) → `127.0.0.1:22023`, туннель через `ruvds-de-direct`; `ssh ruvds-de` работает. |
+| 27.11 08:15–08:25 | `metapromt-prod`: отозваны доступы `dgutman` и `presentstan` (ключи, группы `docker/adm/systemd-journal/metapromt-dev`, пароли, shell `nologin`, активная сессия завершена). Бэкапы `/root/*.bak.20261127_082311`. |
+| 27.11 08:20 | P1: установлен/включён `auditd` (9 правил, отдельный юнит `litellm-audit-rules.service`); удалены `/tmp/pgpass*`, `/tmp/pginfo`, `/tmp/pgpass.py`; дампы `litellm_db` → `/root/secure_backups` (600); `config.yaml` 640, `n8n/.env` 600; `ufw deny 1500/tcp`; n8n остановлен, `restart="no"`, UFW 5678 удалён; исправлен идентификатор presentstan. |
+| 27.11 08:35 | P1.2a: сменён пароль PostgreSQL `plegkody`; обновлены 7 env-файлов и `/root/.pgpass`; LiteLLM пересоздан; старый пароль отклоняется. Новый — `/root/secure_backups/pg_plegkody_20261127.txt` (600). |
+| 27.11 08:45–08:52 | P0 (ключ): старый ключ OpenAI отозван оператором; новый записан в credential `metapromt_openai` (`PATCH` + пересоздание контейнера); проверено `v1/embeddings` → 200; значение не логировалось; временный и локальный файлы удалены. |
+| 27.11 09:20–09:25 | Проверка доступности прода: 200 с трёх точек, 0 ответов 5xx; зафиксирован один кратковременный TLS-стол ~19 с с этой машины (после — 3/3 быстро). |
+| 28.11 16:29 | По запросу оператора доступы `dgutman` и `presentstan` **восстановлены только на `metapromt-prod`** (ключи, shell, группы). На `ruvds-de` остаются отозванными. |
