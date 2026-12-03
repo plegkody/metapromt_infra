@@ -17,7 +17,7 @@
 | Провайдер | Yandex Cloud (RU), зона `ru-central1-a` |
 | Роль | **чистая ВМ для восстановления резервной копии прежнего прода `metapromt.com`** и извлечения данных; не прод и не тест |
 | Создана | 03.12.2026, 19:30 (по консоли Yandex) |
-| Статус | Running; восстановление Cloud Backup `metapromt.com` от 07.10.2026 **завершено**. 03.12.2026: ICMP отвечает, но ни один сервис не слушает порты (sshd не запущен) — нужен перезапуск ВМ / проверка через серийную консоль |
+| Статус | Running; восстановление Cloud Backup `metapromt.com` от 07.10.2026 **завершено**, ВМ перезапущена — **весь восстановленный стек стартовал и работает** (`metapromt-api`, `metapromt-worker`, nginx, docker: n8n, Langfuse, `metapromt-age`). SSH-канал поднят, доступ проверен |
 | Конфигурация | Intel Ice Lake, 2 vCPU (гарантированная доля 100%), 8 GiB RAM, диск 160 GiB |
 | ОС | Ubuntu 22.04 LTS (Marketplace-образ «Ubuntu 22.04 LTS OS Login»); доступ по OS Login **выключен** |
 | Стоимость | 5 579,65 ₽ (тариф «Free») |
@@ -34,17 +34,17 @@
 | Способ | Реквизиты |
 |---|---|
 | SSH через канал (основной) | `ssh plegkody-ru-yandex-vm-1 "..."` — постоянный SSH-канал (`ssh-channel`, loopback `127.0.0.6:22022`); поднимается `python C:\Users\plegk\.config\opencode\skill\ssh-channel\channel.py ensure plegkody-ru-yandex-vm-1` |
-| Прямой вход | `ssh plegkody-vm-direct` → пользователь `plegkody`, порт 22, ключ `~/.ssh/plegkody2` (**тот же ключ, что был у `metapromt.com`**). Эквивалент: `ssh -i ~/.ssh/plegkody2 plegkody@89.169.133.0` |
-| SSH-алиасы в `~/.ssh/config` | `plegkody-vm-direct` — прямой адрес `89.169.133.0`; `plegkody-ru-yandex-vm-1`, `plegkody.ru-yandex-vm-1`, `yandex-vm-1`, `plegkody-vm-1` — имена канала (управляются `channel.py ensure`) |
+| Прямой вход | `ssh plegkody-vm-1` → пользователь `plegkody`, порт 22, ключ `~/.ssh/plegkody2` (**тот же ключ, что был у `metapromt.com`**). Эквивалент: `ssh -i ~/.ssh/plegkody2 plegkody@89.169.133.0` |
+| SSH-алиасы в `~/.ssh/config` | `plegkody-vm-1` — прямой адрес `89.169.133.0`; `plegkody-ru-yandex-vm-1`, `plegkody.ru-yandex-vm-1`, `yandex-vm-1` — имена канала (управляются `channel.py ensure`) |
 | Пароль | в `secrets/plegkody-ru-yandex-vm-1.env` (`SSH_PASSWORD`, если задан). |
 | Серийная консоль | разрешена в консоли Yandex Cloud (аварийный доступ). |
 | Восстановление доступа | по инструкции Yandex Cloud для утери SSH-ключа (метаданные `ssh-keys` / серийная консоль). |
 
-**Проверка на 03.12.2026 (после восстановления):** хост отвечает на ICMP, но **ни один порт не
-слушает** (22/80/443/3000/5432/5678/8000/22022 — проверено с `metapromt-prod`; на 22 — `Connection
-refused`). То есть ОС жива, а `sshd`/сервисы не запущены — похоже, после восстановления диска ВМ
-нужен перезапуск (или проверка состояния через серийную консоль). До этого SSH-канал поднять
-нельзя; конфигурация канала уже готова.
+**Проверка на 03.12.2026 (после перезапуска ВМ):** доступ работает — `ssh plegkody-vm-1` (и через
+канал `ssh plegkody-ru-yandex-vm-1`) → пользователь `plegkody`, `sudo -n` без пароля. Все сервисы
+восстановленного контура активны: `metapromt-api` (uvicorn `127.0.0.1:8000`), `metapromt-worker`,
+nginx, docker-стек (n8n `127.0.0.1:5678`, Langfuse `:3000`, `metapromt-age` `:5455`, Langfuse PG
+`:5432`). Публично слушают `80`, `443`, `3000`, `9090`; `ufw` **выключен**.
 
 ## 3. Сеть
 
@@ -58,9 +58,11 @@ refused`). То есть ОС жива, а `sshd`/сервисы не запущ
 | Cloud Backup | подключён, политика «Default daily» |
 
 > **Канал SSH.** В `servers.yaml` объявлен блок `channel:` (loopback `127.0.0.6`, порт `22022`,
-> форварды `15432→5432`, `18000→8000`, `13000→3000`, `15678→5678`). Поднимается командой
-> `python C:\Users\plegk\.config\opencode\skill\ssh-channel\channel.py ensure plegkody-ru-yandex-vm-1`.
-> Имена в hosts-файле для не-SSH инструментов добавляет `channel.py install-hosts` (от администратора).
+> форварды `15432→5455` (БД `metapromt-age`), `15433→5432` (Langfuse PG), `18000→8000` (Portal API),
+> `13000→3000` (Langfuse), `15678→5678` (n8n)). Поднимается командой
+> `python C:\Users\plegk\.config\opencode\skill\ssh-channel\channel.py ensure plegkody-ru-yandex-vm-1`
+> (окно `SSH channel plegkody-ru-yandex-vm-1`). Имена в hosts-файле для не-SSH инструментов
+> (`psql -h plegkody-ru-yandex-vm-1 -p 15432`) уже добавлены через `channel.py install-hosts`.
 
 ## 4. Назначение и контекст восстановления
 
@@ -87,8 +89,13 @@ DNS `.com` (`metapromt.com`, `portal.metapromt.com`, `n8n.metapromt.com`,
 
 - **Не прод и не тест.** Только источник данных для миграции; сервисы приложения держать
   остановленными (см. SOP), наружу не публиковать.
-- **Сервисы не запущены** (03.12.2026): ICMP есть, порты закрыты (`Connection refused`), sshd не
-  слушает. Перед работой перезапустить ВМ и/или проверить серийную консоль.
+- **КОНТУР СЕЙЧАС «ЖИВОЙ»** (03.12.2026, после рестарта): `metapromt-api` и `metapromt-worker`
+  активны, `integrations_active = 104/109` в БД `metapromt` (53 организации). Значит worker может
+  ходить наружу (RetailCRM WS, Telegram, почта, рассылки) и дублировать реальные сообщения
+  клиентам. По SOP (Шаг 1) необходимо немедленно остановить n8n → `metapromt-worker`/`metapromt-api`
+  → интеграции; Postgres (`metapromt-age`) оставить для выгрузки.
+- Публично слушают `80`, `443`, `3000` (Langfuse), `9090` (MinIO); `ufw` выключен. DNS `.com` на эту
+  ВМ не указывает, но по IP портал/сервисы доступны.
 - Группа безопасности `default-sg-...` — стандартная; при «живом» старте проверить, что наружу не
   открыты 80/443/8000/3000/5678.
 - OS Login выключен: учёт SSH-ключей — вручную (метаданные `ssh-keys` / `authorized_keys`).
@@ -98,4 +105,5 @@ DNS `.com` (`metapromt.com`, `portal.metapromt.com`, `n8n.metapromt.com`,
 | Дата/время (MSK) | Кто | Пользователь | Что изменилось |
 |---|---|---|---|
 | 03.12.2026 | агент | локально (репо) | Заведён сервер в реестре (`servers.yaml`, ключ `plegkody-ru-yandex-vm-1`) и в структуре репозитория: созданы `servers/plegkody-ru-yandex-vm-1/server.md`, `env.example`, `docs/restore_and_activation.md`. Зафиксированы параметры из консоли Yandex Cloud. |
-| 03.12.2026, ~20:30 | агент | локально (репо) | Оператор перевёл публичный IP в статический (`89.169.133.0`) и подтвердил тот же SSH-ключ, что у `metapromt.com` (`plegkody2`). Добавлены `ssh_alias: plegkody-vm-direct` (Host-блок в `~/.ssh/config`) и блок `channel:` (loopback `127.0.0.6:22022`, форварды 15432/18000/13000/15678). Все документы сервера обновлены на статический IP. Проверка входа: ICMP OK, но 22/80/443/3000/5432/5678/8000/22022 — `Connection refused` (sshd и сервисы не запущены после восстановления); нужен перезапуск ВМ. Заодно устранено повреждение `~/.ssh/config` (2265 ведущих NUL-байт). |
+| 03.12.2026, ~20:30 | агент | локально (репо) | Оператор перевёл публичный IP в статический (`89.169.133.0`) и подтвердил тот же SSH-ключ, что у `metapromt.com` (`plegkody2`). Добавлены `ssh_alias: plegkody-vm-1` (Host-блок в `~/.ssh/config`) и блок `channel:` (loopback `127.0.0.6:22022`). Заодно устранено повреждение `~/.ssh/config` (2265 ведущих NUL-байт). |
+| 03.12.2026, 20:51 MSK | агент | plegkody (через канал) | Оператор перезапустил ВМ — сервисы поднялись. Проверен вход `ssh plegkody-vm-1` и канал `ssh plegkody-ru-yandex-vm-1`: `[UP]` SSH + все форварды. Форвард БД исправлен: платформенная БД `metapromt-age` слушает `127.0.0.1:5455`, поэтому `15432→5455` (добавлен `15433→5432` — Langfuse PG). Инвентаризация: `metapromt-api`/`metapromt-worker`/nginx активны, docker: n8n, Langfuse, metapromt-age; БД `metapromt` — 53 организации, `integrations_active=104/109`, размер 1.27 GB; публично слушают 80/443/3000/9090, `ufw` выключен. **Контур «живой» — требуется остановка n8n/worker/api по SOP.** |
