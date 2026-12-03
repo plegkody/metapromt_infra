@@ -37,6 +37,10 @@ Ubuntu 22.04). На неё восстановлен **Cloud Backup прежне�
 3. **Немедленно применить SOP (Шаг 1):** первым — n8n (docker-контейнер), затем
    `metapromt-worker`/`metapromt-api` (stop + disable), затем nginx; Langfuse (Docker) остановить.
    **Postgres (`metapromt-age`, порт 5455) не трогать** — он нужен для снятия данных.
+   *Выполнено 03.12.2026, 21:15 MSK:* остановлены и сняты с автозапуска `metapromt-worker`,
+   `metapromt-api`, `nginx`, `php8.1-fpm`, `mariadb`; контейнеры n8n и Langfuse остановлены с
+   `restart=no`; работает только `metapromt-age` (его автозапуск тоже снят — после ребута поднимать
+   вручную: `sudo docker start metapromt-age`).
 4. **По желанию — второй предохранитель (SOP Шаг 2):** массово деактивировать интеграции в БД
    (`UPDATE integrations SET active = false WHERE active;`), предварительно посмотрев фактическую
    схему. Это изменение данных; если базу менять нельзя — достаточно Шага 1.
