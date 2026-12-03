@@ -46,6 +46,13 @@
 nginx, docker-стек (n8n `127.0.0.1:5678`, Langfuse `:3000`, `metapromt-age` `:5455`, Langfuse PG
 `:5432`). Публично слушают `80`, `443`, `3000`, `9090`; `ufw` **выключен**.
 
+> **Локальный доступ через браузер и VPN.** Если на рабочей машине включён VPN `Happ` (`happ-xray`),
+> трафик на `89.169.133.0` уходит в туннель (`tracert` показывает цель на 1-м хопе) и соединение к
+> `:443` **нестабильно/зависает** — браузер не открывает `https://portal.metapromt.com`, хотя DNS
+> отдаёт правильный IP. С внешних хостов портал стабильно отвечает 200. Решение: добавить
+> `89.169.133.0` / `*.metapromt.com` в DIRECT (bypass) правила VPN либо временно отключить VPN;
+> после — `ipconfig /flushdns`. Проверка: `curl.exe -s -o NUL -w "%{http_code}" https://portal.metapromt.com/` → `200`.
+
 ## 3. Сеть
 
 | Параметр | Значение |
@@ -121,3 +128,4 @@ Langfuse, Postgres) оставлены работать с автозапуск�
 | 03.12.2026, 21:28 MSK | агент | plegkody (через канал) | **Уточнение оператора:** останавливать и снимать с автозапуска нужно только n8n; остальные сервисы платформы должны работать с автозапуском. Исправлено: `metapromt-worker`, `metapromt-api`, `nginx`, `php8.1-fpm`, `mariadb` — снова active + enabled; стек Langfuse запущен, `restart=always`; `metapromt-age` — запущен, `restart=unless-stopped`. Остановлен только `n8n` (`restart=no`). Интеграции остаются деактивированными (104 → 0). Публично: 22/80/443/3000/9090. |
 > ✅ Portal task #955 updated 03.12.2026 21:07 MSK (comment id 26043): corrected final state — platform services running with autostart, only n8n stopped (`restart=no`), integrations 104 → 0, production untouched.
 | 03.12.2026, 21:45 MSK | агент | plegkody (через канал) | Оператор перенаправил DNS .com на 89.169.133.0 (apex + portal/n8n/langfuse). Проверка: DNS обновлён (DoH Google/Cloudflare → 89.169.133.0; кэши с TTL 6-24 ч могут отдавать старый IP). Портал отдаёт 200 (изнутри и с внешнего хоста), Langfuse 200. **Сертификаты были просрочены** (portal — 01.12, langfuse — 30.11, n8n — 24.11): выполнено certbot renew -n --no-random-sleep-on-renew, все 5 сертификатов обновлены (portal до 03.03.2027), nginx перезагружен. Apex https://metapromt.com отдаёт 200, но с сертификатом langfuse (нет 443 default_server под apex) — при необходимости отдельный vhost/redirect. |
+| 03.12.2026, 21:55 MSK | агент | локально (репо) | Диагностика локального доступа: DNS отдаёт 89.169.133.0, портал с внешних хостов 200, но на рабочей машине браузер не открывает portal.metapromt.com — трафик на 89.169.133.0 уходит в VPN happ-xray (tracert: цель на 1-м хопе), соединение нестабильно (curl 200/000 вперемешку); при curl --interface <Wi-Fi> — стабильно 200. Решение: bypass 89.169.133.0/*.metapromt.com в VPN. Добавлено в раздел «Доступ». |
