@@ -102,6 +102,11 @@ Langfuse, Postgres) оставлены работать с автозапуск�
   на эту ВМ не указывает, но по IP портал/сервисы доступны.
 - Cron `backup-n8n.sh` (pg_dump БД `n8n`, 03:20) оставлен — сервисы не запускает, только дампит
   БД `n8n` через `metapromt-age`.
+- **DNS `.com` переключён на эту ВМ** (03.12.2026, по указанию оператора): `metapromt.com`,
+  `portal.metapromt.com`, `n8n.metapromt.com`, `langfuse.metapromt.com` → `89.169.133.0`. Портал и
+  Langfuse отвечают 200 (сертификаты обновлены, действительны до 03.03.2027); n8n-домен резолвится,
+  но n8n остановлен. **Публичная экспозиция**: восстановленный портал со старыми данными теперь
+  доступен из интернета по `https://portal.metapromt.com` (интеграции при этом отключены).
 - OS Login выключен: учёт SSH-ключей — вручную (метаданные `ssh-keys` / `authorized_keys`).
 
 ## 6. Журнал изменений
@@ -115,3 +120,4 @@ Langfuse, Postgres) оставлены работать с автозапуск�
 | 03.12.2026, 21:15 MSK | агент | plegkody (через канал) | По указанию оператора остановлены и сняты с автозапуска все сервисы приложения: `metapromt-worker`, `metapromt-api`, `nginx`, `php8.1-fpm`, `mariadb` (stop + disable); docker `n8n` и стек Langfuse остановлены, `restart=no`. Остался работать только `metapromt-age` (Postgres, порт 5455) для выгрузки — ему тоже снят автозапуск (`restart=no`). Публично слушает только 22. Cron `backup-n8n.sh` оставлен (pg_dump, сервисы не запускает). |
 | 03.12.2026, 21:28 MSK | агент | plegkody (через канал) | **Уточнение оператора:** останавливать и снимать с автозапуска нужно только n8n; остальные сервисы платформы должны работать с автозапуском. Исправлено: `metapromt-worker`, `metapromt-api`, `nginx`, `php8.1-fpm`, `mariadb` — снова active + enabled; стек Langfuse запущен, `restart=always`; `metapromt-age` — запущен, `restart=unless-stopped`. Остановлен только `n8n` (`restart=no`). Интеграции остаются деактивированными (104 → 0). Публично: 22/80/443/3000/9090. |
 > ✅ Portal task #955 updated 03.12.2026 21:07 MSK (comment id 26043): corrected final state — platform services running with autostart, only n8n stopped (`restart=no`), integrations 104 → 0, production untouched.
+| 03.12.2026, 21:45 MSK | агент | plegkody (через канал) | Оператор перенаправил DNS .com на 89.169.133.0 (apex + portal/n8n/langfuse). Проверка: DNS обновлён (DoH Google/Cloudflare → 89.169.133.0; кэши с TTL 6-24 ч могут отдавать старый IP). Портал отдаёт 200 (изнутри и с внешнего хоста), Langfuse 200. **Сертификаты были просрочены** (portal — 01.12, langfuse — 30.11, n8n — 24.11): выполнено certbot renew -n --no-random-sleep-on-renew, все 5 сертификатов обновлены (portal до 03.03.2027), nginx перезагружен. Apex https://metapromt.com отдаёт 200, но с сертификатом langfuse (нет 443 default_server под apex) — при необходимости отдельный vhost/redirect. |
