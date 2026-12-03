@@ -89,11 +89,11 @@ DNS `.com` (`metapromt.com`, `portal.metapromt.com`, `n8n.metapromt.com`,
 
 - **Не прод и не тест.** Только источник данных для миграции; сервисы приложения держать
   остановленными (см. SOP), наружу не публиковать.
-- **КОНТУР СЕЙЧАС «ЖИВОЙ»** (03.12.2026, после рестарта): `metapromt-api` и `metapromt-worker`
-  активны, `integrations_active = 104/109` в БД `metapromt` (53 организации). Значит worker может
-  ходить наружу (RetailCRM WS, Telegram, почта, рассылки) и дублировать реальные сообщения
-  клиентам. По SOP (Шаг 1) необходимо немедленно остановить n8n → `metapromt-worker`/`metapromt-api`
-  → интеграции; Postgres (`metapromt-age`) оставить для выгрузки.
+- **КОНТУР «ЖИВОЙ», но интеграции отключены** (03.12.2026): `metapromt-api` и `metapromt-worker`
+  активны; **все интеграции деактивированы** (`active=false`, было 104/109 активных, стало 0;
+  см. `docs/integrations_deactivated_2026-12-03.md`). n8n (`127.0.0.1:5678`, docker) и worker при
+  этом ещё работают — по SOP (Шаг 1) их нужно остановить, чтобы исключить любые исходящие действия.
+  Postgres (`metapromt-age`) оставить для выгрузки.
 - Публично слушают `80`, `443`, `3000` (Langfuse), `9090` (MinIO); `ufw` выключен. DNS `.com` на эту
   ВМ не указывает, но по IP портал/сервисы доступны.
 - Группа безопасности `default-sg-...` — стандартная; при «живом» старте проверить, что наружу не
@@ -107,3 +107,4 @@ DNS `.com` (`metapromt.com`, `portal.metapromt.com`, `n8n.metapromt.com`,
 | 03.12.2026 | агент | локально (репо) | Заведён сервер в реестре (`servers.yaml`, ключ `plegkody-ru-yandex-vm-1`) и в структуре репозитория: созданы `servers/plegkody-ru-yandex-vm-1/server.md`, `env.example`, `docs/restore_and_activation.md`. Зафиксированы параметры из консоли Yandex Cloud. |
 | 03.12.2026, ~20:30 | агент | локально (репо) | Оператор перевёл публичный IP в статический (`89.169.133.0`) и подтвердил тот же SSH-ключ, что у `metapromt.com` (`plegkody2`). Добавлены `ssh_alias: plegkody-vm-1` (Host-блок в `~/.ssh/config`) и блок `channel:` (loopback `127.0.0.6:22022`). Заодно устранено повреждение `~/.ssh/config` (2265 ведущих NUL-байт). |
 | 03.12.2026, 20:51 MSK | агент | plegkody (через канал) | Оператор перезапустил ВМ — сервисы поднялись. Проверен вход `ssh plegkody-vm-1` и канал `ssh plegkody-ru-yandex-vm-1`: `[UP]` SSH + все форварды. Форвард БД исправлен: платформенная БД `metapromt-age` слушает `127.0.0.1:5455`, поэтому `15432→5455` (добавлен `15433→5432` — Langfuse PG). Инвентаризация: `metapromt-api`/`metapromt-worker`/nginx активны, docker: n8n, Langfuse, metapromt-age; БД `metapromt` — 53 организации, `integrations_active=104/109`, размер 1.27 GB; публично слушают 80/443/3000/9090, `ufw` выключен. **Контур «живой» — требуется остановка n8n/worker/api по SOP.** |
+| 03.12.2026, 21:05 MSK | агент | plegkody (через канал) | По указанию оператора деактивированы **все интеграции всех 53 организаций** (главных и подчинённых) на восстановленном контуре: `UPDATE metapromt.integrations SET active=false, updated_at=now() WHERE active` — было 104 активных, стало 0. Снимок до изменения: `docs/data/integrations_active_before_2026-12-03.csv`; порядок и откат — `docs/integrations_deactivated_2026-12-03.md`. Боевой `metapromt-prod` не затрагивался. `metapromt-worker`/n8n пока работают — остановка по SOP Шаг 1 ещё не выполнялась. |
