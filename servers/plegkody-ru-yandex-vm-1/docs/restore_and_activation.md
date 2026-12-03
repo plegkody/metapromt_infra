@@ -34,13 +34,12 @@ Ubuntu 22.04). На неё восстановлен **Cloud Backup прежне�
    доступа — серийная консоль / метаданные `ssh-keys`.
 2. **Инвентаризация.** `systemctl list-units --type=service --state=running`,
    `docker ps`, `ss -ltnp` — понять, что реально поднялось после восстановления.
-3. **Немедленно применить SOP (Шаг 1):** первым — n8n (docker-контейнер), затем
-   `metapromt-worker`/`metapromt-api` (stop + disable), затем nginx; Langfuse (Docker) остановить.
-   **Postgres (`metapromt-age`, порт 5455) не трогать** — он нужен для снятия данных.
-   *Выполнено 03.12.2026, 21:15 MSK:* остановлены и сняты с автозапуска `metapromt-worker`,
-   `metapromt-api`, `nginx`, `php8.1-fpm`, `mariadb`; контейнеры n8n и Langfuse остановлены с
-   `restart=no`; работает только `metapromt-age` (его автозапуск тоже снят — после ребута поднимать
-   вручную: `sudo docker start metapromt-age`).
+3. **Применить SOP (Шаг 1) с учётом решения оператора (03.12.2026):** останавливаем **только n8n**,
+   сервисы платформы оставляем работать с автозапуском.
+   *Текущее состояние (03.12.2026, 21:28 MSK):* `metapromt-worker`, `metapromt-api`, `nginx`,
+   `php8.1-fpm`, `mariadb` — active + enabled; стек Langfuse — запущен, `restart=always`;
+   `metapromt-age` — запущен, `restart=unless-stopped`. **Остановлен только `n8n`** (`restart=no`),
+   поэтому на ребуте он не поднимется.
 4. **По желанию — второй предохранитель (SOP Шаг 2):** массово деактивировать интеграции в БД
    (`UPDATE integrations SET active = false WHERE active;`), предварительно посмотрев фактическую
    схему. Это изменение данных; если базу менять нельзя — достаточно Шага 1.

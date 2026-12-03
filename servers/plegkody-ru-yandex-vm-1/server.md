@@ -83,23 +83,25 @@ DNS `.com` (`metapromt.com`, `portal.metapromt.com`, `n8n.metapromt.com`,
 ВМ. То есть эта ВМ из интернета по именам `.com` недоступна — периметр `.com` на неё не ведёт.
 Но у неё есть собственный публичный IP и исходящий доступ в интернет, поэтому после подъёма
 сервисов риск «живого» поведения (n8n-вебхуки, worker, рассылки, интеграции) остаётся тем же, что
-описан в SOP. Применять SOP: **первым делом n8n → worker/api → интеграции**, Postgres оставлять.
+описан в SOP. По решению оператора (03.12.2026) SOP применён частично: **остановлен только n8n**,
+интеграции всех организаций деактивированы, а сервисы самой платформы (`api`, `worker`, `nginx`,
+Langfuse, Postgres) оставлены работать с автозапуском.
 
 ## 5. Ограничения / риски
 
-- **Не прод и не тест.** Только источник данных для миграции; сервисы приложения держать
-  остановленными (см. SOP), наружу не публиковать.
-- **Сервисы остановлены и сняты с автозапуска** (03.12.2026, SOP Шаг 1): `metapromt-worker`,
-  `metapromt-api`, `nginx`, `php8.1-fpm`, `mariadb` — stop + disable; docker `n8n` и весь стек
-  Langfuse — остановлены, `restart=no`. Всё вместе с интеграциями (`active=0`) означает, что контур
-  больше не «говорит» наружу. **Единственное, что осталось работать, — контейнер `metapromt-age`
-  (Postgres + AGE, порт 5455)** для выгрузки данных; его автозапуск тоже снят (`restart=no`), т.е.
-  после ребута его нужно поднимать вручную.
-- Публично слушает только `22` (sshd); 80/443/3000/9090 закрыты. `ufw` выключен.
-- `metapromt-age` — единственный работающий контейнер; cron `backup-n8n.sh` (pg_dump БД `n8n`,
-  03:20) остаётся и работает через `metapromt-age` (сервисы не запускает).
-- Группа безопасности `default-sg-...` — стандартная; при «живом» старте проверить, что наружу не
-  открыты 80/443/8000/3000/5678.
+- **Не прод и не тест.** Только источник данных для миграции; наружу как прод не публиковать.
+- **Платформа работает целиком, с автозапуском** (по указанию оператора 03.12.2026): `metapromt-api`,
+  `metapromt-worker`, `nginx`, `php8.1-fpm`, `mariadb` — active + enabled; docker-стек Langfuse —
+  запущен, `restart=always`; `metapromt-age` (Postgres + AGE, `127.0.0.1:5455`) — запущен,
+  `restart=unless-stopped`.
+- **Остановлен только n8n** (и только он): контейнер `n8n` — `Exited`, `restart=no` (на ребуте не
+  поднимется). Systemd-юнита n8n нет. Это исполнимое состояние после уточнения оператора.
+- Интеграции всех организаций деактивированы (`active=0`, было 104/109) — платформа поднята, но
+  исходящих действий из интеграций не выполняет. См. `docs/integrations_deactivated_2026-12-03.md`.
+- Публично слушают `22`, `80`, `443`, `3000` (Langfuse), `9090` (MinIO); `ufw` выключен. DNS `.com`
+  на эту ВМ не указывает, но по IP портал/сервисы доступны.
+- Cron `backup-n8n.sh` (pg_dump БД `n8n`, 03:20) оставлен — сервисы не запускает, только дампит
+  БД `n8n` через `metapromt-age`.
 - OS Login выключен: учёт SSH-ключей — вручную (метаданные `ssh-keys` / `authorized_keys`).
 
 ## 6. Журнал изменений
@@ -111,4 +113,5 @@ DNS `.com` (`metapromt.com`, `portal.metapromt.com`, `n8n.metapromt.com`,
 | 03.12.2026, 20:51 MSK | агент | plegkody (через канал) | Оператор перезапустил ВМ — сервисы поднялись. Проверен вход `ssh plegkody-vm-1` и канал `ssh plegkody-ru-yandex-vm-1`: `[UP]` SSH + все форварды. Форвард БД исправлен: платформенная БД `metapromt-age` слушает `127.0.0.1:5455`, поэтому `15432→5455` (добавлен `15433→5432` — Langfuse PG). Инвентаризация: `metapromt-api`/`metapromt-worker`/nginx активны, docker: n8n, Langfuse, metapromt-age; БД `metapromt` — 53 организации, `integrations_active=104/109`, размер 1.27 GB; публично слушают 80/443/3000/9090, `ufw` выключен. **Контур «живой» — требуется остановка n8n/worker/api по SOP.** |
 | 03.12.2026, 21:05 MSK | агент | plegkody (через канал) | По указанию оператора деактивированы **все интеграции всех 53 организаций** (главных и подчинённых) на восстановленном контуре: `UPDATE metapromt.integrations SET active=false, updated_at=now() WHERE active` — было 104 активных, стало 0. Снимок до изменения: `docs/data/integrations_active_before_2026-12-03.csv`; порядок и откат — `docs/integrations_deactivated_2026-12-03.md`. Боевой `metapromt-prod` не затрагивался. `metapromt-worker`/n8n пока работают — остановка по SOP Шаг 1 ещё не выполнялась. |
 | 03.12.2026, 21:15 MSK | агент | plegkody (через канал) | По указанию оператора остановлены и сняты с автозапуска все сервисы приложения: `metapromt-worker`, `metapromt-api`, `nginx`, `php8.1-fpm`, `mariadb` (stop + disable); docker `n8n` и стек Langfuse остановлены, `restart=no`. Остался работать только `metapromt-age` (Postgres, порт 5455) для выгрузки — ему тоже снят автозапуск (`restart=no`). Публично слушает только 22. Cron `backup-n8n.sh` оставлен (pg_dump, сервисы не запускает). |
-> ⚠️ Portal task #955 not updated: MCP login failed (SSL EOF / portal.metapromt.ru health timed out, 03.12.2026 21:20 MSK). Pending sync: post to #955 the 'SOP Шаг 1 done — all app services stopped and disabled, only metapromt-age running' update (same text as the 21:15 journal row).
+| 03.12.2026, 21:28 MSK | агент | plegkody (через канал) | **Уточнение оператора:** останавливать и снимать с автозапуска нужно только n8n; остальные сервисы платформы должны работать с автозапуском. Исправлено: `metapromt-worker`, `metapromt-api`, `nginx`, `php8.1-fpm`, `mariadb` — снова active + enabled; стек Langfuse запущен, `restart=always`; `metapromt-age` — запущен, `restart=unless-stopped`. Остановлен только `n8n` (`restart=no`). Интеграции остаются деактивированными (104 → 0). Публично: 22/80/443/3000/9090. |
+> ⚠️ Portal task #955 not updated: MCP login failed (SSL EOF / portal.metapromt.ru health timed out, 03.12.2026 21:20-21:30 MSK). Pending sync: post the final state — platform services running with autostart, ONLY n8n stopped (restart=no), integrations 104 -> 0, production untouched (same text as the 21:28 journal row).
