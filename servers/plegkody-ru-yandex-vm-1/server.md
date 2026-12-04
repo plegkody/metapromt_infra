@@ -85,15 +85,19 @@ nginx, docker-стек (n8n `127.0.0.1:5678`, Langfuse `:3000`, `metapromt-age` 
 
 ### Домены
 
-- **`3keys-platform.com`** — новый домен этого сервера; nginx-вхосты переименованы
-  (`portal.3keys-platform.com`, `n8n.3keys-platform.com`, `langfuse.3keys-platform.com`,
-  `*.test-blog.3keys-platform.com`). В `server_name` новые имена стоят **первыми**, старые `.com`
-  оставлены вторыми на время переходного периода.
-- **DNS ещё не переключён на эту ВМ:** apex `3keys-platform.com` резолвится в `95.163.244.138`,
-  поддомены `portal/n8n/langfuse.3keys-platform.com` — NXDOMAIN. Оператору нужно поставить
-  A-записи на `89.169.133.0`; после этого — выпустить сертификаты на новые имена (`certbot --nginx`).
+- **`3keys-platform.com`** — домен этого сервера. DNS переключён (04.12.2026): `A @`, `A *`,
+  `A www` → `89.169.133.0`; проверено через DoH Google/Cloudflare (apex, www, portal, n8n, langfuse,
+  `rocketwork.test-blog` — все `89.169.133.0`). nginx-вхосты переименованы
+  (`portal/n8n/langfuse.3keys-platform.com`, `rocketwork.test-blog.3keys-platform.com`), в `server_name`
+  новые имена **первыми**, старые `.com` — вторыми на время переходного периода.
+- **Сертификаты выпущены** (04.12.2026, `certbot certonly --nginx`): `portal`, `n8n`, `langfuse`,
+  `rocketwork.test-blog` — каждый на новое + старое имя (оба работают без предупреждений); плюс
+  `3keys-platform.com` (apex + www), действительны до ~04.03.2027. SSL-проверка с внешнего хоста:
+  `portal → 200 ssl=0`, `langfuse → 200 ssl=0`, `n8n → 401 ssl=0`.
+- **Apex/www:** вхост `/etc/nginx/sites-available/3keys-platform.com` — `80 → 301 https`, `443 → 301`
+  на `https://portal.3keys-platform.com`. Проверено: apex и www отдают 301 с валидным сертификатом.
 - Прежний домен `.com` пока ещё указывает на эту ВМ (`89.169.133.0`) и обслуживается nginx как
-  вторичное имя; после переключения DNS его можно убрать из `server_name` и из renewal-конфигов.
+  вторичное имя; когда он станет не нужен — убрать его из `server_name` и из renewal-конфигов.
 
 ## 5. Ограничения / риски
 
@@ -109,10 +113,9 @@ nginx, docker-стек (n8n `127.0.0.1:5678`, Langfuse `:3000`, `metapromt-age` 
 - Публично слушают `22`, `80`, `443`, `3000` (Langfuse), `9090` (MinIO); `ufw` выключен.
 - Cron `backup-n8n.sh` (pg_dump БД `n8n`, 03:20) оставлен — сервисы не запускает, только дампит
   БД `n8n` через `metapromt-age`.
-- **Домены:** `3keys-platform.com` ещё не указывает на эту ВМ (apex → `95.163.244.138`, поддомены —
-  NXDOMAIN), сертификаты на новые имена не выпущены; до переключения DNS и `certbot` HTTPS по новому
-  домену будет с ошибкой сертификата. Текущие сертификаты — на старые `.com` имена (действительны до
-  03.03.2027), прежний домен пока указывает сюда и обслуживается как вторичное имя.
+- **Домены:** `3keys-platform.com` (apex/www) и `portal/n8n/langfuse.3keys-platform.com` указывают на
+  `89.169.133.0`; сертификаты выпущены (до ~04.03.2027), apex редиректит на портал. Прежний домен пока
+  указывает сюда же и обслуживается как вторичное имя (сертификаты покрывают оба набора имён).
 - **Публичная экспозиция:** восстановленный портал со старыми данными доступен из интернета по IP и
   по прежнему домену (интеграции отключены, n8n остановлен).
 - OS Login выключен: учёт SSH-ключей — вручную (метаданные `ssh-keys` / `authorized_keys`).
@@ -130,3 +133,5 @@ nginx, docker-стек (n8n `127.0.0.1:5678`, Langfuse `:3000`, `metapromt-age` 
 | 04.12.2026, 07:20 MSK | агент | plegkody (через канал) | **Переименование домена в `3keys-platform.com`** по указанию оператора. Nginx: вхосты переименованы (`portal/n8n/langfuse.3keys-platform.com`, `rocketwork.test-blog.3keys-platform.com`), в `server_name` новое имя первым, старое `.com` — вторым (переходный период), regex WordPress-тенантов принимает оба зоны; `nginx -t` OK, reload выполнен, старый и новый Host-заголовки отвечают 200. Бэкап конфигов: `/root/3keys-rename-backup-20261204-071608` (sites-available/enabled + letsencrypt/renewal). SSH: добавлен алиас `3keys-platform` (канал, `127.0.0.6:22022`), hosts-файл обновлён. Реестр: `aliases` + `portal/langfuse/n8n` + `domain`; у `metapromt-old-prod` убран домен-алиас (домен больше не принадлежит той ВМ). **DNS `3keys-platform.com` ещё не переключён** (apex → 95.163.244.138, поддомены NXDOMAIN); сертификаты на новые имена ждут DNS. |
 | 03.12.2026, 21:45 MSK | агент | plegkody (через канал) | Оператор перенаправил DNS прежнего домена на 89.169.133.0 (apex + portal/n8n/langfuse). Проверка: DNS обновлён (DoH Google/Cloudflare → 89.169.133.0; кэши с TTL 6-24 ч могут отдавать старый IP). Портал отдаёт 200 (изнутри и с внешнего хоста), Langfuse 200. **Сертификаты были просрочены** (portal — 01.12, langfuse — 30.11, n8n — 24.11): выполнено certbot renew -n --no-random-sleep-on-renew, все 5 сертификатов обновлены (portal до 03.03.2027), nginx перезагружен. Apex по прежнему домену отдаёт 200, но с сертификатом langfuse (нет 443 default_server для apex) — при необходимости отдельный vhost/redirect. |
 | 03.12.2026, 21:55 MSK | агент | локально (репо) | Диагностика локального доступа: DNS отдаёт 89.169.133.0, портал с внешних хостов 200, но на рабочей машине браузер не открывает портал по прежнему домену — трафик на 89.169.133.0 уходит в VPN happ-xray (tracert: цель на 1-м хопе), соединение нестабильно (curl 200/000 вперемешку); при curl --interface <Wi-Fi> — стабильно 200. Решение: bypass 89.169.133.0 / *.прежний-домен в VPN. Добавлено в раздел «Доступ». |
+| 04.12.2026, 07:30 MSK | агент | plegkody (через канал) | Оператор переключил DNS 3keys-platform.com: A @, A *, A www → 89.169.133.0. Проверка DoH (Cloudflare/Google): apex, www, portal, n8n, langfuse, ocketwork.test-blog — все на 89.169.133.0. Выпущены сертификаты certbot certonly --nginx для portal/n8n/langfuse/rocketwork (каждый на новое + старое имя) и для apex+www; ssl_certificate переключены на новые сертификаты, 
+ginx -t OK, reload. Добавлен вхост /etc/nginx/sites-available/3keys-platform.com (apex/www → 301 на https://portal.3keys-platform.com). Внешняя проверка: portal 200 ssl=0, langfuse 200 ssl=0, n8n 401 ssl=0, apex/www 301 ssl=0. |
