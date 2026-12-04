@@ -22,11 +22,17 @@ The server alias is the join key: it names both `servers/<alias>/` and
 This repository is the **single source of truth for the infrastructure of the
 MetaPromt direction** — server cards, per-server skills, connection parameters
 and infrastructure documentation. The global `servers.yaml` registry
-(`~/.config/opencode/servers.yaml`) keeps concrete addresses and points here via
-its `infra_repo` field; skills and docs refer to a server by its logical key.
+(`~/.config/opencode/servers.yaml`) keeps concrete addresses and the
+`infra_repos` map; each server entry names its owning repo with
+`infra_repo: metapromt`, which resolves to this repository. Skills and docs refer
+to a server by its logical key.
 
-Servers belonging to **other directions** (e.g. PLEGKODY / `plegkody.com`) MUST
-NOT be added here; they belong to their own direction/infrastructure repo.
+Servers belonging to **other directions** (e.g. PLEGKODY / personal servers) MUST
+NOT be added here; they belong to their own infrastructure repository —
+PLEGKODY lives in **`D:\DEV\plegkody_infra`** (`infra_repos.plegkody`), and more
+direction repos may appear in future. Ownership follows the server's alias prefix,
+not the data it hosts: a `plegkody-*` server stays in `plegkody_infra` even while
+it temporarily holds MetaPromt data (e.g. `plegkody-ru-yandex-vm-1`).
 
 ## Naming Convention (Mandatory)
 
