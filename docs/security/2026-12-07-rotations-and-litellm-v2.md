@@ -54,3 +54,16 @@
 - Публичный endpoint `llm2.codoproject.ru` — **ожидает DNS A-запись**; после неё — certbot и
   nginx-vhost (публично только `/v1/*`, админ/info — только 127.0.0.1).
 - Старый v1 **продолжает работать**; остановка и дамп БД — после cutover.
+
+## 5. Provider keys, cutover и остановка v1 (07.12.2026)
+
+- Новые ключи провайдеров заведены **только в v2** как credentials:
+  metapromt_openai, deepseek_metapromt_1, metapromt_perplexity (значения не логировались).
+- Старые credentials удалены из v1 (DELETE /credentials/... → 200); старые ключи были отозваны оператором.
+- Проверки: DeepSeek → 200, Perplexity → 200; OpenAI → **429 «no credits remaining»** (ключ валиден, на проекте нет средств).
+- Nginx cutover: /v1/* → v2 (127.0.0.1:4001); админ/info/health/version — только 127.0.0.1 (снаружи 403); неизвестные публичные пути → 404.
+- v1 (litellm-litellm-1) **остановлен**, БД litellm_db сохранена. Дамп:
+  /root/secure_backups/litellm_db_v1_20261207.dump (602 431 960 B,
+  sha256 5977d299a34fc3ff39742e51045ad2fc6b0f07c25fc6df35db4a2692fae12afe),
+  локальная копия D:\METAPROMPT\backups\litellm_db_v1_20261207.dump (хеш совпал).
+- llm2.codoproject.ru — по-прежнему ожидает DNS A-запись; текущий llm.codoproject.ru уже обслуживает /v1 через v2.
