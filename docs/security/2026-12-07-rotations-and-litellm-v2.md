@@ -51,9 +51,8 @@
   - модели пересозданы через `/model/new` из v1 `/model/info` (параметры без `api_key`).
 - Проверки: `health/liveliness` 200; `/v1/models` 15; тестовый виртуальный ключ → 200.
 - Админ-доступ к v2 — только через SSH-канал: `127.0.0.1:14001` (forward на сервере 4001).
-- Публичный endpoint `llm2.codoproject.ru` — **ожидает DNS A-запись**; после неё — certbot и
-  nginx-vhost (публично только `/v1/*`, админ/info — только 127.0.0.1).
-- Старый v1 **продолжает работать**; остановка и дамп БД — после cutover.
+- Публичный endpoint — `llm.codoproject.ru` (v2). `llm2.codoproject.ru` НЕ используется: на нём только 301 redirect на llm (TLS-сертификат выпущен 07.12.2026).
+- Старый v1 **остановлен** после cutover; БД сохранена, дамп снят (см. §5).
 
 ## 5. Provider keys, cutover и остановка v1 (07.12.2026)
 
@@ -66,4 +65,12 @@
   /root/secure_backups/litellm_db_v1_20261207.dump (602 431 960 B,
   sha256 5977d299a34fc3ff39742e51045ad2fc6b0f07c25fc6df35db4a2692fae12afe),
   локальная копия D:\METAPROMPT\backups\litellm_db_v1_20261207.dump (хеш совпал).
-- llm2.codoproject.ru — по-прежнему ожидает DNS A-запись; текущий llm.codoproject.ru уже обслуживает /v1 через v2.
+- llm2.codoproject.ru — только 301 redirect на llm (сертификат выпущен); второго API-эндпоинта нет. llm.codoproject.ru обслуживает /v1 через v2.
+
+## 6. Финальное решение по endpoint (07.12.2026)
+
+- Новый LiteLLM v2 оставлен на **llm.codoproject.ru**; переключения потребителей на llm2 нет.
+- llm2.codoproject.ru — только 301 redirect на llm (сертификат выпущен); второго API-эндпоинта нет. llm.codoproject.ru обслуживает /v1 через v2.
+- Проверено снаружи: llm/v1/models → 401; llm/credentials, llm/model/info, llm/health, llm/version → 403; llm/ → 404; TLS валиден.
+- Проверено локально: llm/health, llm/credentials, llm/v1/models с master → 200.
+- DeepSeek через публичный https://llm.codoproject.ru → **200**; OpenAI → 429 (нет кредитов).
