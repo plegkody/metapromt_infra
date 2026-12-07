@@ -1,0 +1,56 @@
+# Security actions — 07.12.2026 (SSH rotation, LiteLLM admin lockdown, v2)
+
+Связанные задачи: #1732 (инцидент), #1733 (LiteLLM v2).
+
+## 1. Ротация SSH-ключа оператора
+
+- Новый ключ: `~/.ssh/plegkody_20261204` (ED25519), fingerprint
+  `SHA256:jNqXDxfQZpODvHG5nraMD8ETRr9jH3ZQ6krQPeksqM4`, комментарий
+  `plegkody@rotated-2026-12-04`. ACL приватного ключа — только пользователь.
+- Добавлен и проверен на:
+  - `metapromt-prod` (91.219.151.244): `plegkody` и `root`;
+  - `metapromt-ruvds-de` (195.133.94.48): `root` и `plegkody`;
+  - `plegkody-ru-yandex-vm-1` (89.169.133.0): `plegkody` и `root`;
+  - `trendkey` (185.179.190.68, `v742201`): `plegkody` (sudo нет).
+- Старые ключи удалены после проверки (бэкапы `authorized_keys.bak.20261207`):
+  - `SHA256:pORa…` (`plegkody@gmail.com`) — с ruvds-de;
+  - `SHA256:EwVc…` (`plegkody@codoproject.ru`) — с prod, yandex, trendkey.
+- Проверка: старые ключи → `Permission denied (publickey)`; новые — ок.
+- SSH-каналы: prod `127.0.0.1:22022`, ruvds-de `127.0.0.1:22023`,
+  yandex `127.0.0.1:22024`, prod-test `127.0.0.1:22025` — все UP.
+
+## 2. LiteLLM v1 — админ-API закрыт снаружи
+
+- `/etc/nginx/sites-available/litellm.conf`: добавлены regex-location для
+  `/credentials`, `/model*`, `/model_group*`, `/key*`, `/user*`, `/team*`,
+  `/config*`, `/spend*`, `/global*`, `/cache*`, `/proxy*`, `/utils*`,
+  `/scheduled_tests*`, `/audit*`, `/version`, а также `/v1/<то же>`.
+  Правило: `allow 127.0.0.1; allow ::1; deny all;`.
+- Публично остаётся `/v1/*` (основной API) и `/health`.
+- Проверено с внешнего хоста: `/credentials`, `/model/info`, `/v1/model/info` → **403**;
+  `/v1/models` → 401 (доступен, нужен ключ). Локально через nginx с master → 200.
+- Бэкап: `/etc/nginx/sites-available/litellm.conf.bak.20261207_071732`.
+
+## 3. `ruvds-ru-my` — архивирован
+
+- `servers.yaml`: `status: archived`, `archived_at: 2026-12-07`, канал удалён.
+- На `metapromt-ruvds-de` сняты правила UFW для `45.132.17.216` (full trust и 5432).
+
+## 4. LiteLLM v2 — чистая параллельная установка
+
+- Каталог: `/srv/litellm2`; контейнер `litellm2-litellm-1`; БД `litellm_v2` (отдельный
+  пользователь `litellm_v2`); порт **127.0.0.1:4001**; Redis DB 1.
+- Секреты: `/etc/litellm2/secrets/{master_key,salt_key,db_password}` (0600 root),
+  передаются в контейнер через Docker `secrets:` и entrypoint-обёртку. В `.env`/git секретов нет.
+- Образ: `ghcr.io/berriai/litellm:rollback-local` (известный рабочий; апгрейд версии — отдельно,
+  чтобы не повторить прошлый неудачный «апгрейд поверх»).
+- Миграция (без статистики — осознанное решение):
+  - users 2, teams 20, virtual keys 88, models 15;
+  - provider credentials **не мигрируются** (зашифрованы старой солью) — будут заведены заново
+    после передачи ключей оператором;
+  - модели пересозданы через `/model/new` из v1 `/model/info` (параметры без `api_key`).
+- Проверки: `health/liveliness` 200; `/v1/models` 15; тестовый виртуальный ключ → 200.
+- Админ-доступ к v2 — только через SSH-канал: `127.0.0.1:14001` (forward на сервере 4001).
+- Публичный endpoint `llm2.codoproject.ru` — **ожидает DNS A-запись**; после неё — certbot и
+  nginx-vhost (публично только `/v1/*`, админ/info — только 127.0.0.1).
+- Старый v1 **продолжает работать**; остановка и дамп БД — после cutover.
