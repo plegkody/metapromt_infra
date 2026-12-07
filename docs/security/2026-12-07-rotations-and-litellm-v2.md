@@ -74,3 +74,14 @@
 - Проверено снаружи: llm/v1/models → 401; llm/credentials, llm/model/info, llm/health, llm/version → 403; llm/ → 404; TLS валиден.
 - Проверено локально: llm/health, llm/credentials, llm/v1/models с master → 200.
 - DeepSeek через публичный https://llm.codoproject.ru → **200**; OpenAI → 429 (нет кредитов).
+
+## 7. Catch-all для wildcard DNS и проверка OpenAI (07.12.2026)
+
+- Добавлен `00-default-deny.conf`: `default_server` на 80/443 для wildcard `*.codoproject.ru`.
+  Неизвестные Host/SNI получают `444` (соединение закрывается); self-signed cert только для catch-all.
+  Известные vhost'ы (`llm`, `llm2`, `metapromt.ru`, `codoproject.ru`, ...) не затронуты.
+- Проверено: случайный поддомен → соединение закрыто (HTTP/HTTPS 000); `llm/v1/models` → 401;
+  `llm2` → 301; `metapromt.ru` → 200.
+- OpenAI после пополнения: `text-embedding-3-small` → **200**, `gpt-5.4-nano` → **200**.
+  Доступность OpenAI восстановлена.
+
