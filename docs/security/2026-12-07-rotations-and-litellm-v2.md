@@ -85,3 +85,23 @@
 - OpenAI после пополнения: `text-embedding-3-small` → **200**, `gpt-5.4-nano` → **200**.
   Доступность OpenAI восстановлена.
 
+## 8. API whitelist, логирование и мониторинг (07.12.2026)
+
+- **Whitelist `/v1` на `llm`:** разрешены только `127.0.0.1`, `::1`, `91.219.151.244`,
+  `94.198.52.193` (IP продуктивного сервера); остальные — `deny all`.
+  Проверено: локальный IP → **403**; с прода без ключа → 401, с ключом платформы (`LITELLM_VIRTUAL_KEY`) → **200**.
+- **Логи API:** выделенный `access_log /var/log/nginx/litellm_access.log` (client IP, status, path);
+  в логе видны 403 локального IP, 401/200 с прода. Логротация nginx стандартная.
+- **fail2ban:** jails `nginx-401-generic`, `nginx-liteLLM-401`, `nginx-liteLLM-admin`, `sshd`, `exim-isp`.
+  В `ignoreip` LiteLLM-jails включены `91.219.151.244`, `94.198.52.193`, docker-подсети и loopback —
+  прод не будет забанен своими же 401. На момент проверки в admin-jail было 8 забаненных сканеров.
+- **SSH:** journald/auth.log + fail2ban sshd; за 24 ч 82 успешных входа, ~79.9k неуспешных попыток.
+- **auditd v2:** добавлены правила на `/etc/litellm2/secrets` (`litellm2_secrets`),
+  `/srv/litellm2/docker-compose.yml`, `/srv/litellm2/config.yaml`; чтение секрета фиксируется.
+- **Ежедневный отчёт API:** `/etc/cron.daily/litellm-api-report` → `/var/log/litellm_api_daily.log`
+  (топ IP, 401/403, 5xx).
+- **Рабочая машина:** удалены старые v1-секреты `secrets/metapromt-ruvds-de.env`,
+  `skills/metapromt-litellm-spend/.env`, `skills/metapromt-litellm-restart/.env`.
+- **Старые SSH-ключи:** на `metapromt-prod` и `metapromt-ruvds-de` в `authorized_keys` только новый
+  ключ `jNqX…`; отпечатки `pORa…`/`EwVc…` отсутствуют.
+
