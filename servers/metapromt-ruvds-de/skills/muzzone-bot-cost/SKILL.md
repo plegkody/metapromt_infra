@@ -33,13 +33,23 @@
 - «Диалог» для цены за диалог = чат с хотя бы одной обработкой DeepSeek в периоде (активный диалог).
   Отдельно приводится число **новых** диалогов (созданных за период).
 
+## Валюта
+
+LiteLLM SpendLogs хранят расход в **долларах США (USD)** — это «валюта биллинга» прокси.
+Все суммы в отчёте — **USD**, заголовки явно помечены `USD`.
+Для читаемости рядом даётся справочный пересчёт:
+- в тенге (₸, KZT) и рубли (₽, RUB) — по курсу на дату отчёта (по умолчанию `1 USD = 459.49 ₸ = 83.17 ₽`, 08.12.2026);
+- курс можно переопределить: `--kzt-rate <KZT за 1 USD>` и `--rub-rate <RUB за 1 USD>`.
+
+Валюта указана в шапке листа «Сводка» и в заголовках таблиц (USD / ₸ / ₽).
+
 ## Запуск
 
 ```powershell
 python "D:\DEV\metapromt_infra\servers\metapromt-ruvds-de\skills\muzzone-bot-cost\muzzone_bot_cost.py"
-# или свой период / без открытия Excel:
+# или свой период / курс / без открытия Excel:
 python "...\muzzone_bot_cost.py" --from 2026-10-10 --to 2026-12-09
-python "...\muzzone_bot_cost.py" --no-open
+python "...\muzzone_bot_cost.py" --kzt-rate 459.49 --rub-rate 83.17 --no-open
 ```
 
 Перед запуском должны быть подняты SSH-каналы: `python "...\ssh-channel\channel.py" ensure metapromt-ruvds-de`

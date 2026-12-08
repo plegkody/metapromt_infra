@@ -59,6 +59,12 @@ LF_PROJECT = "cmv2tysx7000hq007c8uv6n0o"            # muzzone Langfuse project
 W_IN = 0.28
 W_OUT = 0.42
 
+# Currency: LiteLLM SpendLogs are in USD. Conversion rates (editable via CLI) are
+# shown in the report for readability. Rates as of 2026-12-08 (open.er-api.com).
+KZT_RATE = 459.49
+RUB_RATE = 83.17
+RATE_DATE = "08.12.2026"
+
 
 # ----------------------------------------------------------------------------- ssh/db
 def _ssh(host: str, cmd: str, timeout: int = 300) -> str:
@@ -201,6 +207,8 @@ def main():
     ap.add_argument("--to", dest="dto", default=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     ap.add_argument("--no-open", action="store_true")
     ap.add_argument("--output", default=None)
+    ap.add_argument("--kzt-rate", type=float, default=KZT_RATE, help="KZT per 1 USD")
+    ap.add_argument("--rub-rate", type=float, default=RUB_RATE, help="RUB per 1 USD")
     args = ap.parse_args()
 
     end = (datetime.strptime(args.dto, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
@@ -335,17 +343,20 @@ def main():
     ws["A2"] = f"Период: {args.dfrom} — {args.dto}    Сформировано: {datetime.now():%d.%m.%Y %H:%M}"
     ws["A3"] = (f"Организация: МузZone (org {ORG_ID})   LiteLLM team: metapromt_muzzone   "
                 f"Деньги: LiteLLM SpendLogs   Диалоги: Langfuse + платформа")
+    ws["A4"] = (f"ВАЛЮТА: все суммы в долларах США (USD). Пересчёт для справки: "
+                f"1 USD = {args.kzt_rate:.2f} ₸ = {args.rub_rate:.2f} ₽ (на {RATE_DATE}).")
+    ws["A4"].font = BOLD
     meth = [
         "",
         "МЕТОДИКА",
-        "• Стоимость = фактические расходы LiteLLM по ключу metapromt_muzzone на моделях DeepSeek.",
+        "• Стоимость = фактические расходы LiteLLM по ключу metapromt_muzzone на моделях DeepSeek (в USD).",
         "• Только текстовые LLM-обработки DeepSeek. Исключены: распознавание изображений (gemini), транскрибация (whisper), прочие модели.",
         "• Имбеддинги (text-embedding) показаны отдельно.",
         "• Диалог = чат, в котором была хотя бы одна обработка DeepSeek в периоде (активный чат).",
         "• Доля DeepSeek-расходов на диалоги (а не фоновые задачи) берётся из токенов Langfuse (трассы chat_*).",
         "• Стоимость чата распределена пропорционально его токенам DeepSeek (вход×0.28 + выход×0.42).",
     ]
-    r = 5
+    r = 6
     for line in meth:
         ws.cell(row=r, column=1, value=line).font = (BOLD if line == "МЕТОДИКА" else None)
         r += 1
@@ -369,57 +380,80 @@ def main():
         ("Среднее число вызовов DeepSeek на диалог", (g_calls / len(g_active)) if g_active else 0, F2),
         ("Имбеддинги — стоимость", g_emb_sp, USD),
         ("Имбеддинги — вызовов", g_emb_calls, INT),
-        ("ИТОГО DeepSeek + имбеддинги, $", g_ds + g_emb_sp, USD),
+        ("ИТОГО DeepSeek + имбеддинги", g_ds + g_emb_sp, USD),
     ]
+    # header row for totals (USD / KZT / RUB)
     ws.cell(row=r0, column=1, value="ИТОГО ЗА ПЕРИОД").font = TITLE
+    for ci, h in [(2, "USD"), (3, "₸ (KZT)"), (4, "₽ (RUB)")]:
+        cc = ws.cell(row=r0, column=ci, value=h)
+        cc.font = HF; cc.fill = HFILL; cc.border = B
+        cc.alignment = Alignment(horizontal="center")
     for i, (lab, val, fmt) in enumerate(tot, r0 + 1):
         ws.cell(row=i, column=1, value=lab).border = B
         c = ws.cell(row=i, column=2, value=round(val, 6) if isinstance(val, float) else val)
         c.number_format = fmt; c.border = B; c.font = BOLD
+        if fmt == USD:
+            for ci, rate in [(3, args.kzt_rate), (4, args.rub_rate)]:
+                cc = ws.cell(row=i, column=ci, value=round(val * rate, 2))
+                cc.number_format = F2; cc.border = B
     ws.column_dimensions["A"].width = 50
-    ws.column_dimensions["B"].width = 18
+    ws.column_dimensions["B"].width = 16
+    ws.column_dimensions["C"].width = 16
+    ws.column_dimensions["D"].width = 16
 
     def period_sheet(title, P):
         s = wb.create_sheet(title)
-        cols = ["Период", "Расход DeepSeek, $", "Доля на диалоги, $", "Вызовов DeepSeek",
-                "Активных диалогов", "Новых диалогов", "Вызовов на диалог",
-                "Средняя цена диалога, $", "Имбеддинги, $", "Имбеддинги, вызовов"]
-        hdr(s, 1, cols, [14, 16, 16, 14, 14, 13, 14, 16, 13, 13])
+        cols = ["Период", "Расход DeepSeek, USD", "Расход DeepSeek, ₸", "Доля на диалоги, USD",
+                "Вызовов DeepSeek", "Активных диалогов", "Новых диалогов", "Вызовов на диалог",
+                "Средняя цена диалога, USD", "Средняя цена диалога, ₸", "Имбеддинги, USD",
+                "Имбеддинги, вызовов"]
+        hdr(s, 1, cols, [12, 16, 16, 15, 12, 12, 11, 12, 16, 16, 13, 12])
+        TGT = '#,##0'
+        fmts = [None, USD, TGT, USD, INT, INT, INT, F2, USD, F2, USD, INT]
+        kzt = args.kzt_rate
         rr = 2
         for key in sorted(P):
             c = P[key]
-            vals = [key, round(c["ds_spend"], 6), round(c["chat_spend"], 6), c["ds_calls"],
-                    c["n_active"], c["new_chats"], round(c["calls_per_chat"], 2),
-                    round(c["cost_per_chat"], 6), round(c["emb_spend"], 6), c["emb_calls"]]
-            fmts = [None, USD, USD, INT, INT, INT, F2, USD, USD, INT]
+            vals = [key, round(c["ds_spend"], 6), round(c["ds_spend"] * kzt, 0),
+                    round(c["chat_spend"], 6), c["ds_calls"], c["n_active"], c["new_chats"],
+                    round(c["calls_per_chat"], 2), round(c["cost_per_chat"], 6),
+                    round(c["cost_per_chat"] * kzt, 2), round(c["emb_spend"], 6), c["emb_calls"]]
             for i, (v, f) in enumerate(zip(vals, fmts), 1):
                 cc = s.cell(row=rr, column=i, value=v); cc.border = B
                 if f:
                     cc.number_format = f
             rr += 1
-        s.cell(row=rr, column=1, value="ИТОГО").font = BOLD
-        agg = [sum(P[k]["ds_spend"] for k in P), sum(P[k]["chat_spend"] for k in P),
-               sum(P[k]["ds_calls"] for k in P), sum(P[k]["n_active"] for k in P),
-               sum(P[k]["new_chats"] for k in P), None,
-               (g_chat / len(g_active)) if g_active else 0,
-               sum(P[k]["emb_spend"] for k in P), sum(P[k]["emb_calls"] for k in P)]
-        for i, v in enumerate(agg, 2):
+        # totals
+        t_ds = sum(P[k]["ds_spend"] for k in P)
+        t_chat = sum(P[k]["chat_spend"] for k in P)
+        t_calls = sum(P[k]["ds_calls"] for k in P)
+        t_active = sum(P[k]["n_active"] for k in P)
+        t_new = sum(P[k]["new_chats"] for k in P)
+        t_emb = sum(P[k]["emb_spend"] for k in P)
+        t_embc = sum(P[k]["emb_calls"] for k in P)
+        avg_cost = (g_chat / len(g_active)) if g_active else 0
+        total_vals = ["ИТОГО", round(t_ds, 6), round(t_ds * kzt, 0), round(t_chat, 6),
+                      t_calls, t_active, t_new, None, round(avg_cost, 6),
+                      round(avg_cost * kzt, 2), round(t_emb, 6), t_embc]
+        for i, (v, f) in enumerate(zip(total_vals, fmts), 1):
             if v is None:
                 continue
-            cc = s.cell(row=rr, column=i, value=round(v, 6) if isinstance(v, float) else v)
+            cc = s.cell(row=rr, column=i, value=v)
             cc.font = BOLD; cc.border = B
-            cc.number_format = USD if i in (2, 3, 8, 9) else (F2 if i == 7 else INT)
+            if f:
+                cc.number_format = f
         if cust_rows:
             costs = sorted(r["cost"] for r in cust_rows)
             n = len(costs)
             med = costs[n // 2] if n % 2 else (costs[n // 2 - 1] + costs[n // 2]) / 2
             rr += 2
-            s.cell(row=rr, column=1, value="Распределение цены клиентского диалога").font = BOLD
+            s.cell(row=rr, column=1, value="Распределение цены клиентского диалога (весь период)").font = BOLD
             for lab, v in [("мин", costs[0]), ("медиана", med),
                            ("среднее", sum(costs) / n), ("макс", costs[-1])]:
                 rr += 1
                 s.cell(row=rr, column=1, value=lab).border = B
                 cc = s.cell(row=rr, column=2, value=round(v, 6)); cc.number_format = USD; cc.border = B
+                cc = s.cell(row=rr, column=3, value=round(v * kzt, 2)); cc.number_format = F2; cc.border = B
 
     period_sheet("По месяцам", by_month)
     period_sheet("По неделям", by_week)
@@ -432,7 +466,7 @@ def main():
         model_month[key]["calls"] += 1
         model_month[key]["spend"] += r["spend"]
         model_month[key]["tok"] += r["tok"]
-    hdr(s, 1, ["Месяц", "Модель", "Провайдер", "Вызовов", "Стоимость, $", "Токенов"],
+    hdr(s, 1, ["Месяц", "Модель", "Провайдер", "Вызовов", "Стоимость, USD", "Токенов"],
         [10, 34, 14, 12, 14, 16])
     rr = 2
     for (mon, model, prov) in sorted(model_month):
@@ -448,14 +482,14 @@ def main():
     def chat_sheet(title, rows):
         s = wb.create_sheet(title)
         hdr(s, 1, ["chat_id", "Название", "Источник", "Сообщений", "Вызовов DeepSeek",
-                   "Токенов (вх+вых)", "Стоимость, $"],
-            [10, 40, 14, 12, 16, 16, 14])
+                   "Токенов (вх+вых)", "Стоимость, USD", "Стоимость, ₸"],
+            [10, 40, 14, 12, 16, 16, 15, 14])
         rr = 2
         for r in rows:
             for i, (v, f) in enumerate([
                     (r["id"], INT), (r["title"][:60], None), (r["source"], None),
                     (r["msgs"], INT), (r["calls"], INT), (r["tin"] + r["tout"], INT),
-                    (round(r["cost"], 6), USD)], 1):
+                    (round(r["cost"], 6), USD), (round(r["cost"] * args.kzt_rate, 2), F2)], 1):
                 cc = s.cell(row=rr, column=i, value=v); cc.border = B
                 if f:
                     cc.number_format = f
@@ -467,7 +501,8 @@ def main():
 
     # Sheet: Имбеддинги
     s = wb.create_sheet("Имбеддинги")
-    hdr(s, 1, ["Месяц", "Вызовов", "Токенов", "Стоимость, $"], [10, 12, 16, 14])
+    hdr(s, 1, ["Месяц", "Вызовов", "Токенов", "Стоимость, USD", "Стоимость, ₸"],
+        [10, 12, 16, 15, 14])
     emb_month = defaultdict(lambda: {"calls": 0, "tok": 0, "spend": 0.0})
     for r in emb:
         k = period_of(r["ts"].date(), "month")
@@ -478,7 +513,8 @@ def main():
     for k in sorted(emb_month):
         d = emb_month[k]
         for i, (v, f) in enumerate([(k, None), (d["calls"], INT), (d["tok"], INT),
-                                    (round(d["spend"], 6), USD)], 1):
+                                    (round(d["spend"], 6), USD),
+                                    (round(d["spend"] * args.kzt_rate, 2), F2)], 1):
             cc = s.cell(row=rr, column=i, value=v); cc.border = B
             if f:
                 cc.number_format = f
@@ -493,16 +529,17 @@ def main():
     wb.save(out)
     print(f"\nSaved: {out}")
 
-    print("\n=== ИТОГИ ПО МЕСЯЦАМ ===")
-    print(f"{'Месяц':<10}{'DeepSeek $':>12}{'вызовов':>10}{'актив.диал.':>12}"
-          f"{'$/диалог':>11}{'выз./диал':>10}{'эмбед $':>10}")
+    print("\n=== ИТОГИ ПО МЕСЯЦАМ (в USD) ===")
+    print(f"{'Месяц':<10}{'DeepSeek USD':>13}{'вызовов':>10}{'актив.диал.':>12}"
+          f"{'$/диалог':>11}{'выз./диал':>10}{'эмбед USD':>11}")
     for k in sorted(by_month):
         c = by_month[k]
-        print(f"{k:<10}{c['ds_spend']:>12.4f}{c['ds_calls']:>10}{c['n_active']:>12}"
-              f"{c['cost_per_chat']:>11.4f}{c['calls_per_chat']:>10.1f}{c['emb_spend']:>10.4f}")
-    print(f"\nВсего DeepSeek: ${g_ds:.4f} | на диалоги: ${g_chat:.4f} | "
-          f"активных диалогов: {len(g_active)} | ср. цена диалога: "
-          f"${(g_chat / len(g_active) if g_active else 0):.4f}")
+        print(f"{k:<10}{c['ds_spend']:>13.4f}{c['ds_calls']:>10}{c['n_active']:>12}"
+              f"{c['cost_per_chat']:>11.4f}{c['calls_per_chat']:>10.1f}{c['emb_spend']:>11.4f}")
+    avg = (g_chat / len(g_active)) if g_active else 0
+    print(f"\nВсего DeepSeek: ${g_ds:.4f} (≈ {g_ds*args.kzt_rate:,.0f} ₸ / {g_ds*args.rub_rate:,.0f} ₽) | "
+          f"на диалоги: ${g_chat:.4f} | активных диалогов: {len(g_active)} | "
+          f"ср. цена диалога: ${avg:.4f} (≈ {avg*args.kzt_rate:.1f} ₸)")
 
     if not args.no_open:
         os.startfile(out)
