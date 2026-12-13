@@ -130,3 +130,53 @@ python -m unittest discover -s tests -t .
 
 See `AGENTS.md` for the mandatory rules (secret handling, server cards and the
 change-log discipline).
+
+## Credentials (secrets) — что НЕ попадает в репозиторий и как их восстановить
+
+Каталог `secrets/` и любые файлы `*.env` **исключены из git** (`.gitignore`). Поэтому при копировании/клонировании этого репозитория **пароли, токены и ключи НЕ переносятся** — их нужно восстановить отдельно.
+
+### Какие секретные файлы существуют (только имена)
+
+| Файл (`secrets/`) | Назначение |
+|---|---|
+| `metapromt-smartape-1.env` | SSH и панель VMmanager прод-сервера (smartape-1) |
+| `metapromt-smartape-1.prod.be.env` | backend `be/.env` продуктивного контура (БД, JWT, Langfuse, LiteLLM, ключи шифрования) |
+| `metapromt-smartape-1.test.be.env` | backend `be/.env.test` тестового контура |
+| `trendkey.env` | SSH и ISPmanager сервера trendkey |
+| `kezhelis_litellm_keys.md` | ключи LiteLLM (справочный документ) |
+
+> У `metapromt-ruvds-de` есть `env.example`, но реальный `secrets/metapromt-ruvds-de.env` в этом наборе отсутствует — при необходимости получить у администратора.
+
+### Как восстановить секреты
+
+1. Получить файлы по защищённому каналу у администратора (Павел) — **не** через git, чат или публичные ссылки.
+2. Положить их в `secrets/` с теми же именами (см. таблицу). Каталог уже в `.gitignore`.
+3. Проверить наличие (значения не показываются):
+   `python tools/env.py list`
+   `python tools/env.py check metapromt-smartape-1`
+4. SSH-env можно создать из шаблона: `python tools/env.py init <server>`, затем заполнить секреты:
+   `echo "<value>" | python tools/env.py set <server> SSH_PASSWORD`.
+5. **Никогда** не коммитить `secrets/` и `*.env` и не печатать их значения.
+
+### Шаблоны переменных (env.example)
+
+В репозитории лежат **шаблоны**: не-секретные значения уже проставлены, секреты заменены на `CHANGE_ME`.
+
+- `servers/<server>/env.example` — SSH/панель по каждому серверу;
+- `servers/metapromt-smartape-1/backend.prod.env.example` — backend prod (`be/.env`);
+- `servers/metapromt-smartape-1/backend.test.env.example` — backend test (`be/.env.test`);
+- `servers/*/skills/*/.env.example` — env отдельных навыков.
+
+В backend-шаблонах нужно заполнить (значения взять из `secrets/*.be.env` или у администратора):
+
+| Переменная | Что это | Откуда взять |
+|---|---|---|
+| `POSTGRES_CONNECTION_STRING` | строка подключения к БД | `secrets/metapromt-smartape-1.{prod,test}.be.env` |
+| `AUTH_JWT_SECRET` | секрет подписи JWT | там же |
+| `DEFAULT_SUPERADMIN_PASSWORD` | пароль стартового супер-админа | там же |
+| `LITELLM_VIRTUAL_KEY` | виртуальный ключ LiteLLM | там же / у администратора LiteLLM |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | ключи проекта Langfuse | там же / в UI Langfuse |
+| `DATA_ENCRYPTION_KEYS`, `DATA_BLIND_INDEX_KEY` | ключи шифрования / слепого индекса | там же |
+
+Остальные значения в backend-шаблонах уже заполнены и рабочие (URL, порты, имена схем/графов, модели, флаги).
+
