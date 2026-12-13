@@ -320,3 +320,30 @@ SSH-харденинг M3) будут добавляться сюда по ме�
 - Откат: `PUT /organizations/3/gui-settings/theme {"theme":"default"}`; полный откат кода — `git revert` коммита темы + повторный деплой.
 - Провайжн: `metapromt_platform: docs/dev/deploy_selective_restart.md` (раздел Known pitfalls), `docs/dev/ui_themes_multiorg_design.md` §2.8.
 - Ссылки: задача #591; `server.md` §6.
+
+## 27.11.2026 - отзыв доступов разработчиков (инцидент #1594)
+
+### 27.11.2026 ~08:15-08:25 MSK - dgutman/presentstan: полный отзыв на prod
+- Кто/откуда: агент; `plegkody` (`sudo`).
+- Зачем: повторная кража OpenAI-ключа (#1594) — убрать доступы разработчиков.
+- Что: ключи в `/home/dgutman/.ssh/authorized_keys` и `/home/presentstan/.ssh/authorized_keys`
+  закомментированы (бэкапы в `/root`); оба удалены из `docker`, `adm`, `systemd-journal`,
+  `metapromt-dev`; `passwd -l`; shell `nologin`; активная сессия dgutman завершена; sudoers-записей нет.
+- Проверка: `passwd -S` = `L`; `id` — только своя группа + `users`; `getent group docker` — только
+  `plegkody`; `ssh-keygen -lf` — активных ключей нет.
+- Ссылки: инцидент #1594; `metapromt-ruvds-de/docs/openai_key_incident_2026-11-27.md`;
+  `docs/team_access_policy.md`.
+
+## 28.11.2026 - восстановление доступов разработчиков на prod
+
+### 28.11.2026 ~16:29 MSK - dgutman/presentstan: доступ на prod возвращён
+- Кто/откуда: агент; `plegkody` (`sudo`).
+- Зачем: по запросу оператора вернуть доступы на прод (на `ruvds-de` остаются отозванными).
+- Что: ключи восстановлены из `/root/dgutman.authorized_keys.bak.20261127_082311` и
+  `/root/presentstan.authorized_keys.bak.20261127_082311`; shell `/bin/bash`; группы `docker`, `adm`,
+  `systemd-journal`, `metapromt-dev`; комментарий ключа presentstan исправлен на `presentstan@gmail.com`.
+- Пароли остаются заблокированы (аккаунты без пароля, вход по ключу). Sudoers-записей у них нет.
+- Проверка: `ssh-keygen -lf` — ключи активны; `id` — группы возвращены; `getent group docker` —
+  `plegkody,dgutman,presentstan`; `getent passwd` — shell `/bin/bash`.
+- Внимание: `docker` = root; это первое, что нужно урезать при пересмотре политики доступов.
+- Ссылки: инцидент #1594; `metapromt-ruvds-de/docs/openai_key_incident_2026-11-27.md`.

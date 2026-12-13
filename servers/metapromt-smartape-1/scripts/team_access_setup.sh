@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# NOTE (2026-11-27): dgutman/presentstan access was revoked on ruvds-de and restored on prod only
+# (incident #1594). On ruvds-de it stays revoked. Do not grant access there without an explicit
+# operator decision; prod grants are allowed, but review the policy (no root/docker/sudo).
 #
 # team_access_setup.sh - idempotent provisioning of developer accounts on the
 # MetaPromt production server (registry key `metapromt-prod`, host `smartape-1`).
@@ -32,7 +35,7 @@ DOCKER="$(command -v docker || echo /usr/bin/docker)"
 
 declare -A DEV_KEYS
 DEV_KEYS[dgutman]="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID3vuKzlZdtlrmZIx36DExAculeBNQ2utCTV/QtveEhA gluush@gmail.com"
-DEV_KEYS[presentstan]="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDdLBgXA6qMJIlgXw0BML4nSxRLBZcTilgmEifLAdv0K presentstan@codoproject.ru"
+DEV_KEYS[presentstan]="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDdLBgXA6qMJIlgXw0BML4nSxRLBZcTilgmEifLAdv0K presentstan@gmail.com"
 
 echo "[1/6] Group ${DEV_GROUP}..."
 getent group "${DEV_GROUP}" >/dev/null || groupadd "${DEV_GROUP}"

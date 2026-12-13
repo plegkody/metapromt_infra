@@ -268,14 +268,81 @@ ssh -A -o RemoteCommand=none ruvds-de "curl -fsS http://127.0.0.1:4000/health"
 
 ### config.yaml
 
-Содержит: модели, роутинг, ключи провайдеров, rate limits. Монтируется read-only.
+Содержит: `model_list: []` + роутинг/настройки (`router_settings`, `litellm_settings`, `general_settings`).
+Модели и ключи провайдеров — в БД (см. ниже). Монтируется read-only.
 
 ### .env
 
-Основные переменные:
+Основные переменные (права `600`, только root):
 - `LITELLM_MASTER_KEY` — мастер-ключ для healthcheck и админ-доступа
 - `DATABASE_URL` — подключение к Postgres
-- Ключи LLM-провайдеров (OpenAI, DeepSeek, и т.д.)
+- `REDIS_HOST` / `REDIS_PORT`, `STORE_MODEL_IN_DB=True`, `LITELLM_JWT_SECRET`, `UI_USERNAME` / `UI_PASSWORD`
+- **Ключей LLM-провайдеров в `.env` нет** — они хранятся в БД LiteLLM (credentials), см. ниже.
+
+### Ключи провайдеров — только в БД (архитектура с 23.11.2026)
+
+Провайдерские ключи **не хранятся** в `.env` и `config.yaml`. Источник истины — LiteLLM credentials в БД
+(`LiteLLM_CredentialsTable`, значения зашифрованы); модели ссылаются на них через `litellm_credential_name`.
+Так уже устроены DeepSeek (`deepseek_metapromt_1`) и Perplexity (`metapromt_perplexity`).
+
+- `config.yaml`: `model_list: []` — модели только из БД (`STORE_MODEL_IN_DB=True`).
+- `.env` (`chmod 600`, root): только bootstrap — `LITELLM_MASTER_KEY`, `DATABASE_URL`, `REDIS_*`,
+  `STORE_MODEL_IN_DB`, `LITELLM_JWT_SECRET`, `UI_*`. Ключей провайдеров там нет.
+- В `codoai_*` и любых других приложениях провайдерских ключей быть не должно: приложение ходит в LiteLLM
+  по виртуальному ключу (с бюджетом), а не напрямую в OpenAI.
+
+**Добавление/ротация провайдерского ключа (пример OpenAI):**
+
+```bash
+# 1. Создать credential в БД (значение шифруется LiteLLM):
+ssh -A -o RemoteCommand=none ruvds-de "cd /srv/litellm && MASTER=\$(grep -m1 '^LITELLM_MASTER_KEY=' .env | cut -d= -f2-) && \
+  curl -s -X POST http://127.0.0.1:4000/credentials \
+    -H \"Authorization: Bearer \$MASTER\" -H 'Content-Type: application/json' \
+    -d '{\"credential_name\":\"metapromt_openai\",\"credential_info\":{\"custom_llm_provider\":\"OpenAI\"},\"credential_values\":{\"api_key\":\"<НОВЫЙ_КЛЮЧ>\"}}'"
+# 2. Добавить нужные модели через UI/API с litellm_credential_name=metapromt_openai.
+#    Пересоздание контейнера НЕ нужно — модели и credentials читаются из БД.
+```
+
+Проверка: `GET /model/info` и `POST /v1/chat/completions` по нужной модели; `GET /health` → `unhealthy_count: 0`.
+
+> **Открытый риск по шифрованию:** `LITELLM_SALT_KEY` не задан, поэтому credentials в БД шифруются
+> дефолтным способом. Задать собственный SALT можно только вместе с повторным вводом ВСЕХ credentials
+> (DeepSeek/Perplexity/OpenAI) — иначе существующие перестанут расшифровываться. Детали и план —
+> `docs/openai_key_incident_2026-11-23.md`.
+
+> **Исторически (до 23.11.2026) ключ OpenAI был в ДВУХ местах** — `OPENAI_API_KEY` в `.env` (модели из
+> `config.yaml`) и credential `metapromt_openai` в БД. Именно это дублирование увеличивало поверхность
+> утечки; 23.11.2026 OpenAI полностью удалён из конфига/env, оставлен только механизм БД.
+
+### OpenAI-модели платформы (актуальный набор, 23.11.2026)
+
+Источник истины — код `D:\DEV\platform`. Заведены в LiteLLM с credential `metapromt_openai`:
+
+| Модель | Где используется |
+|---|---|
+| `gpt-5.5`, `gpt-5.4-mini`, `gpt-5.2` | agent LLM catalog (`be/src/core/agent_llm_models.py`, `ui/src/ui/constants/agentLlmModels.ts`), call summary, document generate, web enrich |
+| `gpt-5.4-nano` | default агента v1 (`agent_v1_graph.py`), `scripts/setup_proclean_agent.py` |
+| `whisper-1` | транскрибация (`services/transcription/providers/openai_whisper_provider.py`) |
+| `text-embedding-3-large`, `text-embedding-3-small` | эмбеддинги (`services/search/openai_sellable_item_embeddings_v1.py`) |
+
+Остальные legacy-имена (`gpt-4.1*`, `gpt-5-mini/nano`, `gpt-4o-mini` в `scripts/llm_probe.py`) в текущем
+коде платформы не используются — не заводить. `deepseek-v4-pro` удалён из LiteLLM (deprecated), но
+пока остаётся в коде платформы — см. TODO в `docs/openai_key_incident_2026-11-23.md`.
+
+### Чистка нерабочих моделей (19.11.2026)
+
+`/health` (с master key) — единственный надёжный способ увидеть все эндпоинты сразу: `healthy_endpoints` /
+`unhealthy_endpoints`. Удалено как заведомо нерабочее:
+
+- **`gpt-4.1-nano`** из `config.yaml` — модель отозвана на стороне OpenAI (`404 model deprecated`), проверка всегда красная;
+- **wildcard `"*"` → `openai/{model}`** из `config.yaml` — healthcheck подставляет литеральный `{model}` и всегда получает `invalid model ID`;
+  сам fallback остаётся полезным, но он не может быть «здоровым»; при возврате правила проверять `/health?model=<имя>` точечно, а не общий `/health`;
+- **`perplexity/preset/deep-research` и `perplexity/preset/advanced-deep-research`** — неверные имена моделей у Perplexity (через UI/БД, удалены `POST /model/delete {"id": "<model_id>"}`);
+- **дубль `perplexity/sonar`** (две записи в `LiteLLM_ProxyModelTable`, одна от 09.04.2026) — удалена старая.
+
+Модели из БД удалять только через `POST /model/delete` с master key (он же чистит кэш роутера), не напрямую SQL.
+После чистки: `healthy_count: 18, unhealthy_count: 0`; `perplexity/sonar` на `max_tokens: 5` отвечает `400` —
+это ограничение Perplexity на минимальную длину ответа, а не ошибка шлюза.
 
 ## Диагностика
 

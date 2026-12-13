@@ -9,6 +9,11 @@
 > `~/.config/opencode/servers.yaml` (ключ `metapromt-prod`), токены вида
 > `{{metapromt-prod.ip}}` резолвятся там. Прикладные детали firewall/контуров —
 > `docs/security.md`, `docs/contours_and_ports.md`.
+>
+> **27.11.2026:** доступы `dgutman` и `presentstan` отзывались на `metapromt-prod` и
+> `metapromt-ruvds-de` (инцидент #1594). На `metapromt-prod` доступы восстановлены 28.11.2026
+> по решению оператора (ключи, shell, `docker`, `adm`, `systemd-journal`, `metapromt-dev`);
+> на `metapromt-ruvds-de` остаются отозванными. Политика пересматривается: цель — без root/docker/sudo.
 
 ## 1. Роли
 
@@ -114,7 +119,7 @@ Host smartape-1
 ```
 
 Проверка: `ssh smartape-1 "whoami; hostname"` → должен вернуть вашего пользователя.
-Ключи: Дарья — `gluush@gmail.com`, Игорь — `presentstan@codoproject.ru` (те же, что для
+Ключи: Дарья — `gluush@gmail.com`, Игорь — `presentstan@gmail.com` (те же, что для
 `trendkey`).
 
 ## 6. Управление политикой
