@@ -24,10 +24,49 @@
 
 Ключевой параметр — **`ignoreip`**: список IP/сетей, которые НИКОГДА не банятся.
 
+## 1a. nginx allow/deny — второй шлюз (источник 403 Forbidden)
+
+Помимо fail2ban (который отвечает только за **401 → бан**), у LiteLLM есть **второй независимый
+шлюз — nginx `allow`/`deny`**. Он отдаёт **`403 Forbidden`** (страница `nginx/1.18.0`) запросу с
+IP, которого нет в списке `allow`, ещё до того, как запрос дойдёт до LiteLLM. Это отдельный файл:
+
+```
+/etc/nginx/sites-available/litellm.conf   (sites-enabled/litellm.conf -> сюда)
+```
+
+Потребительский API (`location /v1/`) закрыт `deny all`; пускаются только явно перечисленные IP:
+
+```nginx
+location /v1/ {
+    allow 127.0.0.1;
+    allow ::1;
+    allow 91.219.151.244;   # metapromt-prod
+    allow 94.198.52.193;    # metapromt-prod (second IP)
+    allow 89.169.133.0;     # plegkody-ru-yandex-vm-1 (legkodymov.pro)
+    deny all;
+    proxy_pass http://127.0.0.1:4001;
+    ...
+}
+```
+
+**Добавление IP в nginx-шлюз** (обязательно вместе с §3 — fail2ban):
+
+```bash
+cp /etc/nginx/sites-available/litellm.conf /etc/nginx/sites-available/litellm.conf.bak-$(date +%Y%m%d-%H%M%S)
+# вставить строку «allow <IP>;» в блок location /v1/ перед «deny all;»
+nginx -t && systemctl reload nginx     # reload — грациозно, без разрыва соединений
+```
+
+> ⚠️ **Два независимых списка.** `ignoreip` (fail2ban) защищает от бана за 401; nginx `allow`
+> управляет доступом (403). Новый сервер нужно добавить в **оба**, иначе он либо получит
+> `403 Forbidden` (нет в nginx), либо будет забанен на сутки/неделю после первого 401.
+> Диагностический признак именно 403: в `/var/log/nginx/litellm_access.log` строка источника с
+> `"POST /v1/chat/completions" 403`, а в теле ответа — HTML-страница `403 Forbidden nginx`.
+
 ## 2. Текущий whitelist (ignoreip)
 
 ```
-ignoreip = 91.219.151.244 94.198.52.193 45.132.17.216 172.17.0.0/16 172.18.0.0/16 172.19.0.0/16 127.0.0.0/8
+ignoreip = 91.219.151.244 94.198.52.193 89.169.133.0 45.132.17.216 172.17.0.0/16 172.18.0.0/16 172.19.0.0/16 127.0.0.0/8
 ```
 
 Расшифровка:
@@ -36,7 +75,8 @@ ignoreip = 91.219.151.244 94.198.52.193 45.132.17.216 172.17.0.0/16 172.18.0.0/1
 |---|---|---|
 | `91.219.151.244` | **продуктивный сервер MetaPromt (SmartApe, `metapromt-prod`)** | агенты + эвалуация бьют в LiteLLM отсюда; неверный ключ = 401 = само-бан всего сервера |
 | `94.198.52.193` | вторичный публичный IP того же сервера (alias `ens3:0`) | тот же хост, второй адрес |
-| `45.132.17.216` | сервер PLEGKODY `plegkody-ruvds-ru-my` | доверенный, исторически в списке |
+| `89.169.133.0` | сервер PLEGKODY `plegkody-ru-yandex-vm-1` (`portal.legkodymov.pro`, Yandex Cloud) | платформа/агенты этой организации ходят в LiteLLM отсюда; без него — 403 (см. §1a) |
+| `45.132.17.216` | сервер PLEGKODY `plegkody-ruvds-ru-my` (архивный) | доверенный, исторически в списке |
 | `172.17.0.0/16`, `172.18.0.0/16`, `172.19.0.0/16` | docker-подсети | локальный трафик |
 | `127.0.0.0/8` | loopback | локальный трафик |
 
@@ -51,7 +91,7 @@ ignoreip = 91.219.151.244 94.198.52.193 45.132.17.216 172.17.0.0/16 172.18.0.0/1
 cp /etc/fail2ban/jail.d/litellm.conf /etc/fail2ban/jail.d/litellm.conf.bak-$(date +%Y%m%d-%H%M%S)
 
 # 2) Заменить строку ignoreip (в обоих джейлах она одинаковая)
-sed -i 's|^ignoreip = .*|ignoreip = 91.219.151.244 94.198.52.193 45.132.17.216 172.17.0.0/16 172.18.0.0/16 172.19.0.0/16 127.0.0.0/8|' \
+sed -i 's|^ignoreip = .*|ignoreip = 91.219.151.244 94.198.52.193 89.169.133.0 45.132.17.216 172.17.0.0/16 172.18.0.0/16 172.19.0.0/16 127.0.0.0/8|' \
   /etc/fail2ban/jail.d/litellm.conf
 
 # 3) Применить без перезапуска службы
@@ -103,3 +143,18 @@ curl -sS -m 15 -o /dev/null -w 'http=%{http_code}\n' https://llm.codoproject.ru/
 fail2ban-client status nginx-liteLLM-admin
 fail2ban-client status nginx-liteLLM-401
 ```
+
+## 7. Инцидент 12.12.2026 — legkodymov.pro не был в nginx-шлюзе (403)
+
+- Сервер `plegkody-ru-yandex-vm-1` (`portal.legkodymov.pro`, IP **89.169.133.0**) не был добавлен
+  в nginx `allow`-список `/v1/` → **каждый** LLM-вызов платформы получал `403 Forbidden` от nginx
+  ещё до LiteLLM.
+- Следствие в платформе: агент (workflow run) не писал ответ — `agent_output.termination_reason =
+  "deadline"`, `final_reply = null`; шаг `agent_process` завершался через 5 минут по дедлайну, а
+  сам run оставался в статусе `running` (UI показывал «агент печатает»). В Langfuse — ошибка.
+- Диагностика: `/var/log/nginx/litellm_access.log` → `89.169.133.0 ... "POST /v1/chat/completions"
+  403 162 "-" "OpenAI/Python 2.16.0"`.
+- Исправление: добавлен `allow 89.169.133.0;` в `location /v1/` + `89.169.133.0` в `ignoreip`;
+  `nginx -t && systemctl reload nginx`, `fail2ban-client reload`. Проверка с сервера:
+  `curl /v1/models` → `200`, `deepseek-v4-flash` chat → `200`.
+
