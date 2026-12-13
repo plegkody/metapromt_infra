@@ -41,7 +41,8 @@
 ## 4. Навыки (skills)
 
 - `metapromt-smartape-1` — новый навык для этого сервера (`~/.cursor/skills/metapromt-smartape-1`).
-- `metapromt-vm-ru-1` — старый прод (шаблон структуры/команд).
+- `metapromt-vm-ru-1` — старый прод (шаблон структуры/команд); карточка и документы в архиве:
+  `servers/_archive/metapromt-vm-ru-1/`.
 - `platform-tasks` — задачи.
 
 ## 5. Письмо/реквизиты провайдера

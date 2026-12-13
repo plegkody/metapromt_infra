@@ -178,7 +178,7 @@ SSH-харденинг M3) будут добавляться сюда по ме�
 ### 13.10.2026 ~08:40 MSK — Включение split на обоих контурах (`worker_split.sh`)
 - Актор / пользователь: агент; `plegkody` (`ssh metapromt-prod`, sudo NOPASSWD).
 - Тип: изменение.
-- Контекст: инцидент **#296** (memory_guard выключил единственного агента из-за роста RSS единственного процесса uvicorn). Новый сервер был развёрнут в **COMBINED**-режиме (один процесс) — регресс относительно прежнего прода, где split работал (`metapromt_infra: servers/metapromt-vm-ru-1/docs/web_worker_split.md`). Задача **#312**.
+- Контекст: инцидент **#296** (memory_guard выключил единственного агента из-за роста RSS единственного процесса uvicorn). Новый сервер был развёрнут в **COMBINED**-режиме (один процесс) — регресс относительно прежнего прода, где split работал (`metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/web_worker_split.md`). Задача **#312**.
 - Действие:
   - скрипт `scripts/worker_split.sh` **обобщён** параметрами `API_HOST`/`API_PORT` (жёстко зашитый порт 8000 мешал тест-контуру на 8001); для запуска залит в `/tmp` (tracked-файл серверного чекаута НЕ правился — доедет штатно через коммит→pull);
   - прод: `worker_split.sh enable` → drop-in `split.conf` (`ExecStart uvicorn ... --workers 3`, `RUN_BACKGROUND_WORKERS=false`, `POSTGRES_USE_CONNECTION_POOL=true`) + юнит `metapromt-worker` (enabled+started);

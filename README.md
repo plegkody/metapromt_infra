@@ -23,12 +23,13 @@ metapromt_infra/
 │   └── env.py                 # inspect / create / update credentials
 │
 ├── servers/                   # one folder per server (committed)
-│   └── metapromt-<alias>/     # organization-prefixed alias (metapromt-, plegkody-)
-│       ├── server.md          # server card — single source of truth
-│       ├── env.example        # template listing the required env keys
-│       ├── docs/              # access instructions, runbooks
-│       ├── scripts/           # server-side scripts kept in source control
-│       └── skills/            # skills that apply to THIS server only
+│   ├── metapromt-<alias>/     # organization-prefixed alias (metapromt-, plegkody-)
+│   │   ├── server.md          # server card — single source of truth
+│   │   ├── env.example        # template listing the required env keys
+│   │   ├── docs/              # access instructions, runbooks
+│   │   ├── scripts/           # server-side scripts kept in source control
+│   │   └── skills/            # skills that apply to THIS server only
+│   └── _archive/              # decommissioned servers (history only, see _archive/README.md)
 │
 ├── skills/                    # company-wide skills (span several servers)
 │
@@ -47,6 +48,9 @@ metapromt_infra/
   `servers/<alias>/skills/`; generic, organization-neutral skills stay global
   (`~/.agents/skills/`). These project dirs are loaded via `skills.paths` in
   `~/.config/opencode/opencode.jsonc` (no redirect stubs).
+* Decommissioned servers are moved to `servers/_archive/<alias>/` with their card,
+  docs and skills; archive skill paths are **not** registered in `skills.paths`.
+  See `servers/_archive/README.md`.
 
 ### Why this split
 

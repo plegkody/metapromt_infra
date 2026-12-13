@@ -6,7 +6,7 @@
 > После выполнения задачи её статус помечается выполненной, и сюда же дописываются результаты.
 >
 > Источник политики — прошлый продуктивный сервер `metapromt-vm-ru-1`:
-> `servers/metapromt-vm-ru-1/docs/lightlm_devops_guide.md` (§3 «Порты», §4 «Firewall (UFW)»,
+> `servers/_archive/metapromt-vm-ru-1/docs/lightlm_devops_guide.md` (§3 «Порты», §4 «Firewall (UFW)»,
 > §15 чеклист п.17–18). Политика адаптирована под текущий сервер и его состав компонентов.
 >
 > **Границы:** документ описывает **только smartape-1**. Сервер `ruvds-de` (Германия, LiteLLM/Redis/n8n)
