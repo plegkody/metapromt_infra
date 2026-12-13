@@ -85,7 +85,7 @@ python tools/ssh.py smartape-1 "uptime"
 ## Текущий статус (обновлено 10.10.2026)
 
 - Сервер **развёрнут**: nginx+certbot, Docker Engine, PostgreSQL+Apache AGE, Langfuse v3, FastAPI-бэкенд, React-UI, n8n.
-- **Два изолированных контура** (разные контейнеры/сети/порты): **prod** (`{{metapromt-prod.portal}}`, `{{metapromt-prod.langfuse}}`, `{{metapromt-prod.n8n}}`; key `metapromt-prod`) и **test** (`{{metapromt-prod-test.portal}}`, `{{metapromt-prod-test.langfuse}}`, `{{metapromt-prod-test.n8n}}`; key `metapromt-prod-test`).
+- **Два изолированных контура** (разные контейнеры/сети/порты): **prod** (`{{metapromt-prod.portal}}`, `{{metapromt-prod.langfuse}}`, `{{metapromt-prod.n8n}}`; key `metapromt-prod`) и **test** (`{{metapromt-smartape-1-test.portal}}`, `{{metapromt-smartape-1-test.langfuse}}`, `{{metapromt-smartape-1-test.n8n}}`; key `metapromt-smartape-1-test`).
 - Стек поднят полностью; статус прохождения — таблица в runbook (все prod+test `[x]`).
 - План портов/контуров — `servers/metapromt-smartape-1/docs/contours_and_ports.md` (репо `metapromt_infra`).
 - Парольный SSH-доступ **оставлен включённым** (ключевой настроен; отключать — только по явному указанию).

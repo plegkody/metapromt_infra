@@ -1,4 +1,4 @@
-# PostgreSQL в Docker + Apache AGE (graph add-on) на prod_test_vm
+# PostgreSQL в Docker + Apache AGE (graph add-on) на metapromt-smartape-1-test
 
 Ниже — практичная пошаговая инструкция, как поднять **PostgreSQL в Docker** и сразу получить **Apache AGE** (graph extension для Postgres).
 

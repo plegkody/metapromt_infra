@@ -106,7 +106,7 @@ nginx так настроен, что принимает IPv6, — возмож�
 - Сервер: `metapromt-prod` (метка `smartape-1`), SmartApe VPS, Ubuntu 26.04 LTS, пользователь
   `plegkody` (sudo NOPASSWD), root по ключу и паролю.
 - На сервере — **два изолированных контура**: `prod` (`metapromt-prod`) и `test`
-  (`metapromt-prod-test`). Контуры отличаются только **внутренними** (localhost) портами; наружу оба
+  (`metapromt-smartape-1-test`). Контуры отличаются только **внутренними** (localhost) портами; наружу оба
   выходят через один nginx на `:80/:443`.
 - Планировка портов: `docs/contours_and_ports.md`.
 
@@ -218,7 +218,7 @@ FORWARD, и может «отвалиться» сеть контейнеров 
 - Скрипт переиспользуется при пересоздании сервера и вставляется в
   `docs/full_bootstrap_runbook.md` как отдельный шаг «Firewall».
 - **Ожидаемая политика** фиксируется в реестре `~/.config/opencode/servers.yaml`
-  (блок `firewall:` у `metapromt-prod` и `metapromt-prod-test`) — чтобы глобальный мониторинг
+  (блок `firewall:` у `metapromt-prod` и `metapromt-smartape-1-test`) — чтобы глобальный мониторинг
   сверял реальное состояние с конфигурацией (единственный источник правды для параметров сервера).
 
 ### 2.6. Мониторинг и детект отклонений
@@ -305,7 +305,7 @@ FORWARD, и может «отвалиться» сеть контейнеров 
   (`lightlm_devops_guide.md` §3–§4, §15). — _Готово 10.10.2026._
 - [x] **T1.** Написан идемпотентный `scripts/firewall_setup.sh`. — _Сделано 10.10.2026._
 - [x] **T2.** Ожидаемая политика записана в `servers.yaml` (`firewall:` у `metapromt-prod` и
-  `metapromt-prod-test`). — _Сделано 10.10.2026._
+  `metapromt-smartape-1-test`). — _Сделано 10.10.2026._
 - [x] **T3.** UFW включён на smartape-1 (`limit 22`, `allow 80/443`, `IPV6=yes`,
   `DEFAULT_FORWARD_POLICY=ACCEPT`) + `systemctl enable ufw`. — _Сделано 10.10.2026._ Результат:
   `Status: active`, `BOOT=enabled`.

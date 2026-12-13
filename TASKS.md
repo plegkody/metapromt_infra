@@ -30,7 +30,7 @@
   тонкие stub-отсылки. `ruvds-ru-my` (личный) не тронут.
 - Папка `servers/smartape-1` → `servers/metapromt-smartape-1` (+ ссылки);
   `secrets/smartape-1.env` → `secrets/metapromt-smartape-1.env`.
-- Глобальный реестр `servers.yaml`: ключи `metapromt-prod`, `metapromt-prod-test`,
+- Глобальный реестр `servers.yaml`: ключи `metapromt-prod`, `metapromt-smartape-1-test`,
   `metapromt-old-prod`, `metapromt-ruvds-de`, `plegkody-ruvds-ru-my` + `aliases`
   + поле `infra_repo`. Обновлены `GLOSSARY.md`, глобальный `AGENTS.md`,
   `deploy-ready-sessions`.
@@ -39,7 +39,7 @@
   временной папке `_incoming_platform_docs/`.
 - Коммит репозитория: `6edc13c` (68 файлов). Тесты `python -m unittest` — 42 OK.
 - Доки разложены: `servers/metapromt-ruvds-de/docs/`,
-  `servers/_archive/metapromt-vm-ru-1/docs/`, `servers/metapromt-prod-test/docs/`, общий
+  `servers/_archive/metapromt-vm-ru-1/docs/`, `servers/metapromt-smartape-1-test/docs/`, общий
   `docs/` (briefing). Обезличенные локальные доки (`dev_local`,
   `local_dev_compose`) **оставлены в platform** (generic, не привязаны к
   организации/серверу); временная папка `_incoming_platform_docs/` удалена.
@@ -57,7 +57,7 @@
    docs/infra/dev_local/...` для обезличенных).
 2. **Секреты в перенесённых файлах:** проверено — ни один `*.env`/секрет не в
    трекинге; `server_files/**/.env` (git-ignored) остаётся как есть.
-3. **`metapromt-prod-test`:** заполнить `secrets/metapromt-prod-test.env` при
+3. **`metapromt-smartape-1-test`:** заполнить `secrets/metapromt-smartape-1-test.env` при
    необходимости.
 4. **LiteLLM как компонент:** при появлении на нескольких серверах — вынести
    `metapromt-litellm-*` на уровень `skills/`.

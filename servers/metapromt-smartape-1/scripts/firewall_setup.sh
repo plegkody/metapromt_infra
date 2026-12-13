@@ -5,7 +5,7 @@
 # test contours of metapromt.ru).
 #
 # Canonical policy (kept in sync with the infra registry servers.yaml under
-# `metapromt-prod.firewall` / `metapromt-prod-test.firewall` and documented in
+# `metapromt-prod.firewall` / `metapromt-smartape-1-test.firewall` and documented in
 # docs/security.md):
 #   - default: deny incoming, allow outgoing;
 #   - IPv6: enabled (the same rules apply to both IPv4 and IPv6);

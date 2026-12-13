@@ -54,7 +54,7 @@
 
 Хост-файрвол UFW **активен** и включается при загрузке. Правила — «как код»
 (`scripts/firewall_setup.sh`); ожидаемая политика — `servers.yaml` → `firewall:`
-(ключи `metapromt-prod` / `metapromt-prod-test`).
+(ключи `metapromt-prod` / `metapromt-smartape-1-test`).
 
 - default `deny incoming` / `allow outgoing`;
 - разрешены входящие: `22/tcp` (rate-limit), `80/tcp`, `443/tcp`;

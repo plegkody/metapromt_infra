@@ -10,6 +10,13 @@
 |---|---|---|---|---|
 | `metapromt-vm-ru-1/` | бывший прод `metapromt.com` (84.252.143.236) | `metapromt-old-prod` | недоступен с 10.2026 | Потерян при аварии у оператора; данные не восстановимы. Заменён `metapromt-prod` (SmartApe, `metapromt.ru`). |
 
+Ключевые документы архива:
+
+- `metapromt-vm-ru-1/docs/old_server_activation_scenario.md` — регламент безопасного включения
+  старого контура для миграции данных.
+- `metapromt-vm-ru-1/docs/domain_migration_metapromt_ru.md` — миграция старого домена.
+- `metapromt-vm-ru-1/docs/full_bootstrap_runbook.md` — полное развёртывание старого сервера.
+
 ## Правила
 
 - **Адреса не дублируются в архиве.** Хосты, IP, порты и URL живут только в глобальном реестре
@@ -24,6 +31,6 @@
 
 ## Что НЕ является архивом
 
-`servers/metapromt-prod-test/` — это **действующий test-контур** на том же VPS, что и прод
+`servers/metapromt-smartape-1-test/` — это **действующий test-контур** на том же VPS, что и прод
 (`metapromt-prod`), а не устаревший сервер. Его карточка и документы поддерживаются в актуальном
 состоянии.
