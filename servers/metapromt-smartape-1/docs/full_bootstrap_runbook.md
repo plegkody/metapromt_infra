@@ -1,11 +1,11 @@
 > **Адаптированная копия под сервер `smartape-1` (metapromt.ru).**
-> Источник: `metapromt_infra: servers/metapromt-vm-ru-1/docs/full_bootstrap_runbook.md` (проект platform).
+> Источник: `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/full_bootstrap_runbook.md` (проект platform).
 > Дата адаптации: 10.10.2026.
 >
 > Автозамены в тексте ниже: `metapromt-vm-ru-1`→`metapromt.ru`, `84.252.143.236`→`91.219.151.244`,
 > `Ubuntu 22.04`→`Ubuntu 26.04`, `metapromt.com`→`metapromt.ru` (кроме `*.test-blog.metapromt.com`).
 > Не менялось намеренно: `*.test-blog.metapromt.com` (WordPress остаётся на `.com`) и пути к докам
-> `metapromt_infra: servers/metapromt-vm-ru-1/docs/...` (ссылки на исходный репозиторий).
+> `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/...` (ссылки на исходный репозиторий).
 >
 > Проверить при прохождении:
 > - admin-panel (`admin.*`, Streamlit) и WordPress — не используются: соответствующие шаги исключены;
@@ -130,7 +130,7 @@ systemctl status nginx --no-pager
 Держите `/etc/nginx/sites-available/default` **минимальным** и не “привязывайте” к нему реальные домены.
 Причина: `certbot` может менять `default`, и домены начнут отдавать “Welcome to nginx”.
 
-Референс-файл с комментарием: `metapromt_infra: servers/metapromt-vm-ru-1/docs/server_files/etc_nginx_sites_available/default`.
+Референс-файл с комментарием: `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/server_files/etc_nginx_sites_available/default`.
 
 ### 2.4 gzip (обязательно для UI)
 
@@ -179,7 +179,7 @@ systemctl status docker --no-pager || true
 
 ### 3.2 Установка (если Docker отсутствует)
 
-Используйте шаги из `metapromt_infra: servers/metapromt-vm-ru-1/docs/postgres_age_setup.md` раздел “2) Установка Docker Engine + compose plugin”.
+Используйте шаги из `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/postgres_age_setup.md` раздел “2) Установка Docker Engine + compose plugin”.
 
 После установки (или если Docker был установлен) убедитесь, что сервис запущен:
 
@@ -199,7 +199,7 @@ docker ps
 
 ## 5) PostgreSQL + Apache AGE (graph) — проверить/поставить
 
-Источник с детальными шагами: `metapromt_infra: servers/metapromt-vm-ru-1/docs/postgres_age_setup.md`.
+Источник с детальными шагами: `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/postgres_age_setup.md`.
 
 ### 4.1 Быстрая проверка “уже поднято?”
 
@@ -250,7 +250,7 @@ docker exec -it metapromt-age sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 
 ### 4.2 Если контейнера нет — установка “с нуля”
 
-Выполните `metapromt_infra: servers/metapromt-vm-ru-1/docs/postgres_age_setup.md` разделы:
+Выполните `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/postgres_age_setup.md` разделы:
 - “3) Подготовка директории и переменных окружения”
 - “4) docker-compose.yml (Postgres + Apache AGE)”
 - “5) Подключение и проверка, что Postgres живой”
@@ -264,7 +264,7 @@ docker exec -it metapromt-age sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 
 ### 4.3 (Опционально) pgvector в этом же Postgres
 
-Если вашему backend нужен `pgvector`, используйте `metapromt_infra: servers/metapromt-vm-ru-1/docs/postgres_age_setup.md` раздел “13) Установка pgvector”.
+Если вашему backend нужен `pgvector`, используйте `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/postgres_age_setup.md` раздел “13) Установка pgvector”.
 
 ### 4.4 Доступ к Postgres/AGE “снаружи” (pgAdmin с Windows 11)
 
@@ -384,7 +384,7 @@ openssl rand -hex 32      # для ENCRYPTION_KEY (64 hex-символа)
 - `LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY` — то же, если batch export включён
 - `NEXTAUTH_URL`
 
-Шаблон с привязкой плейсхолдеров: `metapromt_infra: servers/metapromt-vm-ru-1/docs/server_files/srv/metapromt/langfuse/.env.example`.
+Шаблон с привязкой плейсхолдеров: `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/server_files/srv/metapromt/langfuse/.env.example`.
 
 Рекомендуемое значение `NEXTAUTH_URL`, если Langfuse будет за Nginx:
 - `NEXTAUTH_URL=https://langfuse.metapromt.ru`
@@ -871,7 +871,7 @@ git clone git@github.com:plegkody/metapromt_platform.git
 
 ## 8) Backend (FastAPI) — venv, зависимости, systemd, Nginx reverse proxy
 
-Подробные принципы reverse proxy и пример unit-файла: `metapromt_infra: servers/metapromt-vm-ru-1/docs/nginx_and_wp.md` (раздел “FastAPI”).
+Подробные принципы reverse proxy и пример unit-файла: `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/nginx_and_wp.md` (раздел “FastAPI”).
 
 ### 7.1 Python и venv
 
@@ -933,7 +933,7 @@ export PLAYWRIGHT_BROWSERS_PATH=/srv/metapromt/platform_data/playwright_browsers
 
 Где эти переменные используются — см. правила `/.cursor/rules/dev_environment.mdc` и `/.cursor/rules/metapromt_com.mdc` (раздел LLM/Langfuse).
 
-Каноничная модель **прав на `be/.env`, пользователя `www-data` и Alembic** (почему API может работать, а миграции — нет): см. `metapromt_infra: servers/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md`.
+Каноничная модель **прав на `be/.env`, пользователя `www-data` и Alembic** (почему API может работать, а миграции — нет): см. `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md`.
 
 >>>DONE
 ### 7.3 systemd unit для FastAPI
@@ -999,9 +999,9 @@ FILE_STORAGE_BASE_DIR="/srv/metapromt/storage/organizations"
 BACKUP_STORAGE_BASE_DIR="/srv/metapromt/storage/organizations"
 ```
 
-Проверка и чеклист деплоя: `metapromt_infra: servers/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md` (раздел **`FILE_STORAGE_BASE_DIR`**). После смены `.env` — `sudo systemctl restart metapromt-api metapromt-worker`.
+Проверка и чеклист деплоя: `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md` (раздел **`FILE_STORAGE_BASE_DIR`**). После смены `.env` — `sudo systemctl restart metapromt-api metapromt-worker`.
 
-> Раскладка дисков (SSD vs HDD) и структура выделенного хранилища: `metapromt_infra: servers/metapromt-vm-ru-1/docs/storage_layout.md`.
+> Раскладка дисков (SSD vs HDD) и структура выделенного хранилища: `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/storage_layout.md`.
 
 >>>DONE
 
@@ -1088,9 +1088,9 @@ time sudo systemctl restart metapromt-api              # ожидаемо ~1-2 �
                                                        # "Waiting for connections to close" / "stop-sigterm timed out"
 ```
 
-Почему это обязательный шаг: без split долгий агентский вызов / фоновая синхронизация блокируют web и «вешают» портал (см. `docs/dev/perf_nonblocking_background_and_worker_split.md`). Прежний прод работал в split (`metapromt_infra: servers/metapromt-vm-ru-1/docs/web_worker_split.md`); на новый сервер его не перенесли — регресс. Ресайклинг воркеров сознательно НЕ включается (его не было и в прежней конфигурации).
+Почему это обязательный шаг: без split долгий агентский вызов / фоновая синхронизация блокируют web и «вешают» портал (см. `docs/dev/perf_nonblocking_background_and_worker_split.md`). Прежний прод работал в split (`metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/web_worker_split.md`); на новый сервер его не перенесли — регресс. Ресайклинг воркеров сознательно НЕ включается (его не было и в прежней конфигурации).
 
-Дизайн и детали: `metapromt_infra: servers/metapromt-vm-ru-1/docs/web_worker_split.md`, `docs/dev/perf_nonblocking_background_and_worker_split.md`. Задача: **#312**.
+Дизайн и детали: `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/web_worker_split.md`, `docs/dev/perf_nonblocking_background_and_worker_split.md`. Задача: **#312**.
 
 >>>DONE 13.10.2026 (smartape-1, prod + test): split включён на ОБОИХ контурах скриптом `scripts/worker_split.sh` (скрипт обобщён параметрами `API_HOST`/`API_PORT`). Прод — 3 web-воркера + `metapromt-worker`; тест — 3 web-воркера + `metapromt-worker-test` (порт 8001). Проверено: `Background workers disabled` в web-логах, `Background worker process started` в worker-логах, `/health` = ok на обоих. До этого новый сервер был в combined-режиме (регресс относительно прежнего прода).
 

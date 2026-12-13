@@ -136,5 +136,5 @@ sudo usermod -aG metapromt <login>
 ## 6. См. также
 
 - `docs/dev/team-git-workflow-two-developers-ru.md` — процесс веток/PR/review для двух разработчиков.
-- `metapromt_infra: servers/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md` — права на `be/.env`, `www-data` и Alembic.
-- `metapromt_infra: servers/metapromt-vm-ru-1/docs/full_bootstrap_runbook.md` — полное развёртывание VM с нуля.
+- `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md` — права на `be/.env`, `www-data` и Alembic.
+- `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/full_bootstrap_runbook.md` — полное развёртывание VM с нуля.

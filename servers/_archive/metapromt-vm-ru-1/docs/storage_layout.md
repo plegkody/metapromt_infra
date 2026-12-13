@@ -125,6 +125,6 @@ sudo resize2fs /dev/vda1
 
 ## 9. См. также
 
-- `metapromt_infra: servers/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md` — права `www-data`, `FILE_STORAGE_BASE_DIR`, миграции.
-- `metapromt_infra: servers/metapromt-vm-ru-1/docs/full_bootstrap_runbook.md` — полное развёртывание VM.
+- `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/backend_env_permissions_and_migrations.md` — права `www-data`, `FILE_STORAGE_BASE_DIR`, миграции.
+- `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/full_bootstrap_runbook.md` — полное развёртывание VM.
 - `docs/dev/organization_backups.md` — экспорт/импорт бэкапов организаций.

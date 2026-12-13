@@ -276,9 +276,9 @@ CPU/диска на production (21 и 24.09.2026) из-за нехватки р�
 ## 6. Источники
 
 - `docs/platform_overview_ru.md` — единый обзор платформы (назначение, стек, серверы, данные, безопасность).
-- `metapromt_infra: servers/metapromt-vm-ru-1/docs/lightlm_devops_guide.md` — DevOps-руководство (порты, Docker, systemd, файрвол).
-- `metapromt_infra: servers/metapromt-vm-ru-1/docs/storage_layout.md` — раскладка дисков production-сервера.
-- `metapromt_infra: servers/metapromt-vm-ru-1/docs/memory_limits_and_swap.md` — лимиты памяти и swap.
-- `metapromt_infra: servers/metapromt-vm-ru-1/docs/incident_2026_09_21_cpu_wedge.md` / `incident_2026_09_24_cpu_wedge.md` — инциденты по CPU/диску.
+- `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/lightlm_devops_guide.md` — DevOps-руководство (порты, Docker, systemd, файрвол).
+- `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/storage_layout.md` — раскладка дисков production-сервера.
+- `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/memory_limits_and_swap.md` — лимиты памяти и swap.
+- `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/incident_2026_09_21_cpu_wedge.md` / `incident_2026_09_24_cpu_wedge.md` — инциденты по CPU/диску.
 - `metapromt_infra: servers/metapromt-ruvds-de/docs/ruvds_de_security_audit.md` — аудит безопасности LiteLLM-сервера.
 - `metapromt_infra: servers/metapromt-ruvds-de/docs/litellm_parallel_migration_guide.md` — ресурсы LiteLLM-сервера.

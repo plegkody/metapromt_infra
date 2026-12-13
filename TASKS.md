@@ -39,7 +39,7 @@
   временной папке `_incoming_platform_docs/`.
 - Коммит репозитория: `6edc13c` (68 файлов). Тесты `python -m unittest` — 42 OK.
 - Доки разложены: `servers/metapromt-ruvds-de/docs/`,
-  `servers/metapromt-vm-ru-1/docs/`, `servers/metapromt-prod-test/docs/`, общий
+  `servers/_archive/metapromt-vm-ru-1/docs/`, `servers/metapromt-prod-test/docs/`, общий
   `docs/` (briefing). Обезличенные локальные доки (`dev_local`,
   `local_dev_compose`) **оставлены в platform** (generic, не привязаны к
   организации/серверу); временная папка `_incoming_platform_docs/` удалена.

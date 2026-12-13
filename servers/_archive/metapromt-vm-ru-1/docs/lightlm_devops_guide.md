@@ -519,7 +519,7 @@ sudo chown -R www-data:www-data /srv/metapromt/storage/organizations
 
 Ежедневные pg_dump (`backup-postgres.sh`, `backup-n8n.sh`) — в `/srv/metapromt/storage/data/postgres-backups/`.
 
-Полная раскладка дисков (SSD vs HDD): `metapromt_infra: servers/metapromt-vm-ru-1/docs/storage_layout.md`.
+Полная раскладка дисков (SSD vs HDD): `metapromt_infra: servers/_archive/metapromt-vm-ru-1/docs/storage_layout.md`.
 ```
 
 ### Права на `be/.env` (рекомендуемая схема)
