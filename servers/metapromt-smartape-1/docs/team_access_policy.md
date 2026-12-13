@@ -14,6 +14,12 @@
 > `metapromt-ruvds-de` (инцидент #1594). На `metapromt-prod` доступы восстановлены 28.11.2026
 > по решению оператора (ключи, shell, `docker`, `adm`, `systemd-journal`, `metapromt-dev`);
 > на `metapromt-ruvds-de` остаются отозванными. Политика пересматривается: цель — без root/docker/sudo.
+>
+> **13.12.2026:** расширен `NOPASSWD`-whitelist группы `metapromt-dev` для **полного деплоя**
+> (`deploy_after_pull.sh`): рестарт `metapromt-api`/`-test`/`metapromt-worker`/`-test`,
+> `systemctl is-active` / `systemctl status`, `journalctl -u` по сервисам, UI-выкладка в
+> `/var/www/portal*.metapromt.ru` (`mkdir`/`rsync`/`find` точными командами) и `chown`.
+> Полного `sudo` по-прежнему нет (`/bin/bash` запрещён).
 
 ## 1. Роли
 
@@ -39,6 +45,9 @@
 | Деплой: `git pull`, `pip install`, `npm ci/build`, `rsync` UI | да | да |
 | Запись в UI-каталоги `/var/www/portal*.metapromt.ru` | да | да |
 | Перезапуск сервисов приложения (`metapromt-api`, `metapromt-api-test`) | да | да (через whitelist) |
+| Рестарт воркера (`metapromt-worker`, `metapromt-worker-test`) | да | да (через whitelist, с 13.12.2026) |
+| Полный деплой: UI-выкладка в `/var/www/portal*` (`mkdir`/`rsync`/`find`/`chown`), рестарт | да | да (через расширенный whitelist, с 13.12.2026) |
+| Диагностика деплоя: `systemctl is-active` / `systemctl status`, `journalctl -u <svc>` | да | да (через whitelist, с 13.12.2026) |
 | `nginx reload` | да | да (через whitelist) |
 | Просмотр логов: `journalctl`, `/var/log/nginx`, `docker logs` (read-only) | да | да |
 | Управление пользователями, `sudoers` | **да** | **нет** |
@@ -53,6 +62,9 @@
 - видеть секреты в `.env`/`.env.test`/`.deploy.env` (нужно для доступа к БД и деплоя);
 - подключаться к Postgres и выполнять запросы (в т.ч. обновление данных);
 - деплоить и перезапускать сервисы приложения, перезагружать nginx;
+- выполнять полный деплой `scripts/deploy_after_pull.sh` (с 13.12.2026): рестарт сервисов
+  приложения и воркера, выкладка UI в каталоги портала — через ограниченный whitelist (`sudo`),
+  не полный root;
 - смотреть логи (journal, nginx);
 - **управлять Docker напрямую** — через группу `docker`: `docker ps/logs/exec/run`,
   `docker compose up/down/restart` и т.п., **без `sudo`** (оба контура сразу — prod и test).
@@ -90,11 +102,17 @@
   шифрования n8n и секреты Langfuse — уровень доступа фактически равен «полный контур»
   (что согласуется с уже выданным членством в группе `docker`).
 - **Ограниченный sudo** (`/etc/sudoers.d/metapromt-dev`), группа `%metapromt-dev`,
-  `NOPASSWD` только на:
-  - `systemctl restart metapromt-api`;
-  - `systemctl restart metapromt-api-test`;
-  - `systemctl reload nginx`;
+  `NOPASSWD` (без полного root) на:
+  - `systemctl restart` сервисов `metapromt-api`, `metapromt-api-test`, `metapromt-worker`, `metapromt-worker-test`;
+  - `systemctl is-active --quiet` и `systemctl status --no-pager` по этим же сервисам; `systemctl reload nginx`;
+  - `journalctl -u <svc> -n 50 --no-pager` по этим сервисам (диагностика деплоя);
+  - UI-выкладка: `mkdir -p`, `rsync`, `find` — **точными командами** для
+    `/var/www/portal.metapromt.ru` и `/var/www/portal.test.metapromt.ru` (дефолтный
+    `deploy_after_pull.sh`), и `chown` для этих каталогов;
   - read-only docker: `ps`, `logs`, `inspect`, `stats`, `compose ps|logs`.
+  - Замечание: `chown` разрешён **без ограничения аргументов** — этот `sudoers` не принимает
+    `:` в аргументах команды (`www-data:www-data`). Фактический уровень доступа не меняется:
+    группа `docker` и так эквивалентна root.
 - **Пакеты:** `acl`, `postgresql-client` (`psql`).
 - **Провижининг:** идемпотентный скрипт `scripts/team_access_setup.sh`.
 - **Проверка доступа:** проверять в **login-контексте** (`su - <user>`, либо реальный вход по

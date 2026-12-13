@@ -15,8 +15,10 @@
 #     (additive ACLs - the existing owner/group, incl. www-data, are untouched);
 #   - read of the env files (secrets) and .deploy.env via the same ACL;
 #   - read of logs: supplemental groups `systemd-journal` and `adm`;
-#   - a restricted sudo policy: restart the app services, reload nginx, and
-#     read-only docker (ps/logs/inspect/stats/compose ps|logs) - nothing else.
+#   - a restricted sudo policy (NOT full sudo): restart app/worker services,
+#     reload nginx, deploy diagnostics (is-active/status/journalctl), UI deploy
+#     file operations on the two webroots (mkdir/rsync/find/chown), and read-only
+#     docker (ps/logs/inspect/stats/compose ps|logs).
 #
 # The full administrator (plegkody) is NOT changed here.
 # Public keys are not secrets; they are copied from the `trendkey` server.
@@ -68,11 +70,48 @@ for d in /srv/metapromt/repos /var/www/portal.metapromt.ru /var/www/portal.test.
 done
 
 echo "[5/6] Restricted sudo policy (/etc/sudoers.d/metapromt-dev)..."
-cat > /etc/sudoers.d/metapromt-dev <<EOF
-Cmnd_Alias MP_SVC = ${SVC_CTL} restart metapromt-api, ${SVC_CTL} restart metapromt-api-test, ${SVC_CTL} reload nginx
-Cmnd_Alias MP_DOCKER_RO = ${DOCKER} ps, ${DOCKER} ps *, ${DOCKER} logs *, ${DOCKER} inspect *, ${DOCKER} stats, ${DOCKER} stats *, ${DOCKER} compose ps *, ${DOCKER} compose logs *
-%${DEV_GROUP} ALL=(root) NOPASSWD: MP_SVC, MP_DOCKER_RO
-EOF
+# NOTE: this sudoers build rejects wildcards inside path arguments and a ':' in
+# command arguments (so `chown -R www-data:www-data ...` cannot be listed with its
+# args). Therefore UI deploy file ops are listed as exact commands, and `chown` is
+# allowed as a bare command. This is a restricted whitelist, NOT full sudo.
+cat > /etc/sudoers.d/metapromt-dev <<'SUDO_EOF'
+# Managed by metapromt_infra servers/metapromt-smartape-1/scripts/team_access_setup.sh
+# Developer deploy tier: app/worker restart, deploy diagnostics, UI deploy file ops
+# (exact paths, both contours) and chown for the webroots. Read-only Docker.
+# NO general sudo (no bash/apt/user management).
+Cmnd_Alias MP_SVC = /usr/bin/systemctl restart metapromt-api, \
+  /usr/bin/systemctl restart metapromt-api-test, \
+  /usr/bin/systemctl restart metapromt-worker, \
+  /usr/bin/systemctl restart metapromt-worker-test, \
+  /usr/bin/systemctl is-active --quiet metapromt-api, \
+  /usr/bin/systemctl is-active --quiet metapromt-api-test, \
+  /usr/bin/systemctl is-active --quiet metapromt-worker, \
+  /usr/bin/systemctl is-active --quiet metapromt-worker-test, \
+  /usr/bin/systemctl status metapromt-api --no-pager, \
+  /usr/bin/systemctl status metapromt-api-test --no-pager, \
+  /usr/bin/systemctl status metapromt-worker --no-pager, \
+  /usr/bin/systemctl status metapromt-worker-test --no-pager, \
+  /usr/bin/systemctl reload nginx, \
+  /usr/bin/true
+Cmnd_Alias MP_LOGS = /usr/bin/journalctl -u metapromt-api -n 50 --no-pager, \
+  /usr/bin/journalctl -u metapromt-api-test -n 50 --no-pager, \
+  /usr/bin/journalctl -u metapromt-worker -n 50 --no-pager, \
+  /usr/bin/journalctl -u metapromt-worker-test -n 50 --no-pager
+Cmnd_Alias MP_UI = \
+  /usr/bin/mkdir -p /var/www/portal.metapromt.ru/assets, \
+  /usr/bin/mkdir -p /var/www/portal.test.metapromt.ru/assets, \
+  /usr/bin/rsync -a /srv/metapromt/repos/metapromt_platform/ui/dist/assets/ /var/www/portal.metapromt.ru/assets/, \
+  /usr/bin/rsync -a --delete --exclude /assets/ --exclude /index.html /srv/metapromt/repos/metapromt_platform/ui/dist/ /var/www/portal.metapromt.ru/, \
+  /usr/bin/rsync -a /srv/metapromt/repos/metapromt_platform/ui/dist/index.html /var/www/portal.metapromt.ru/index.html, \
+  /usr/bin/rsync -a /srv/metapromt/repos/metapromt_platform_test/ui/dist/assets/ /var/www/portal.test.metapromt.ru/assets/, \
+  /usr/bin/rsync -a --delete --exclude /assets/ --exclude /index.html /srv/metapromt/repos/metapromt_platform_test/ui/dist/ /var/www/portal.test.metapromt.ru/, \
+  /usr/bin/rsync -a /srv/metapromt/repos/metapromt_platform_test/ui/dist/index.html /var/www/portal.test.metapromt.ru/index.html, \
+  /usr/bin/find /var/www/portal.metapromt.ru/assets -type f -mtime +30 -delete, \
+  /usr/bin/find /var/www/portal.test.metapromt.ru/assets -type f -mtime +30 -delete, \
+  /usr/bin/chown
+Cmnd_Alias MP_DOCKER_RO = /usr/bin/docker ps, /usr/bin/docker ps *, /usr/bin/docker logs *, /usr/bin/docker inspect *, /usr/bin/docker stats, /usr/bin/docker stats *, /usr/bin/docker compose ps *, /usr/bin/docker compose logs *
+%metapromt-dev ALL=(root) NOPASSWD: MP_SVC, MP_LOGS, MP_UI, MP_DOCKER_RO
+SUDO_EOF
 chmod 440 /etc/sudoers.d/metapromt-dev
 visudo -c
 
