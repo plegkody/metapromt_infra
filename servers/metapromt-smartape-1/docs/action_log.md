@@ -347,3 +347,18 @@ SSH-харденинг M3) будут добавляться сюда по ме�
   `plegkody,dgutman,presentstan`; `getent passwd` — shell `/bin/bash`.
 - Внимание: `docker` = root; это первое, что нужно урезать при пересмотре политики доступов.
 - Ссылки: инцидент #1594; `metapromt-ruvds-de/docs/openai_key_incident_2026-11-27.md`.
+
+## 24.12.2026 — восстановление ежечасных бэкапов прод-контура (инцидент #2054)
+
+### 24.12.2026 ~18:20–19:40 MSK — очистка `/tmp/contour_backup` и профилактика повторения
+- Кто/откуда: агент; `plegkody` (Mac Mini → `ssh metapromt-prod`, без `sudo`: каталоги принадлежат `plegkody`).
+- Тип: инцидент / восстановление (staging бэкапов контура на сервере).
+- Корневая причина: `/tmp` на сервере — tmpfs 32 ГБ. Упавший `backup_create` оставляет в `/tmp/contour_backup/<backup_id>` staging-каталог (дампы + частично записанный `org_files.tar.gz`, 11–13 ГБ), а очистка (`find … -mmin +180`) срабатывает только через 3 часа. Несколько фейлов подряд заняли 26 ГБ из 32 → `gzip: stdout: Disk quota exceeded` на `org_files` и `env_files`; застрявшие каталоги не удалялись, состояние стало самоподдерживающимся.
+- Проявление: последний успешный бэкап — 14.12.2026 15:30 (`…2026-12-14T12-02__8c1a2f76`, ~10,1 ГБ); с 14.12 16:16 — 243 FAIL подряд; локальных копий на Mac Mini и новых слепков в `/srv/metapromt/backups/contour` за этот период нет.
+- Что сделано:
+  - удалены 4 застрявших staging-каталога в `/tmp/contour_backup` (26 ГБ; `/tmp` снова 32 ГБ свободно);
+  - внеочередной прогон: OK — `backup-metapromt-prod-prod-2026-12-24T15-21__4b5c591f`, 13 414 348 058 Б, 2307 с; промотирован в `/srv/metapromt/backups/contour`, скачан и проверен на Mac Mini (размеры, листинг архива, secrets);
+  - очередной плановый прогон 19:02 (уже с обновлённым раннером): OK — `backup-metapromt-prod-prod-2026-12-24T16-02__80d63d5b`, 13 414 391 954 Б, 2237 с; staging после промоушена удалён.
+- Профилактика: бэкап-раннер Mac Mini (`plegkody_infra`, `tools/backup/hourly_local_backup_py.py`, ветка `feature/home1-hourly-contour-backup`, коммит `4ae8456`) при `component_failed` / `store_promotion_failed` удаляет staging упавшего прогона на сервере сразу (`_cleanup_remote_staging`), не полагаясь на 3-часовой prune; копия на Mac Mini обновлена.
+- Остаточный риск: пик staging успешного прогона ~26,5 ГБ из 32 ГБ tmpfs (`org_files.tar.gz` вырос до 12 ГБ против ~9 ГБ 14.12). При дальнейшем росте org_files tmpfs станет узким местом — стоит вынести staging с tmpfs на диск (`/`) или ограничить объём org_files.
+- Ссылки: инцидент **#2054** (родитель — журнал `metapromt-prod` #1796); `server.md` §6.
