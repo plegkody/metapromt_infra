@@ -140,6 +140,9 @@
 в группе `docker` только `root`; в LiteLLM остался только `plegkody@gmail.com` (`proxy_admin`);
 в nginx — только `admin` (`/ui`) и `plegkody` (`codoproject.ru`).
 
+> **26.12.2026:** доступ `presentstan` на `ruvds-de` возобновлён в ограниченном виде (non-root SSH
+> + LiteLLM v2 `proxy_admin`, root-ключ не возвращён). Детали — `docs/access_presentstan.md`.
+
 ### Как вернуть доступ (если понадобится)
 
 ```bash

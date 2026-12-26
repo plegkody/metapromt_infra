@@ -31,6 +31,7 @@
 | SSH (одна команда) | `ssh -A -o RemoteCommand=none ruvds-de "..."` |
 | Ключ | `~/.ssh/plegkody`, alias `ruvds-de` в `~/.ssh/config` |
 | Секреты | `secrets/metapromt-ruvds-de.env` (SSH, LiteLLM master key, БД) |
+| Игорь (`presentstan`), выдан 26.12.2026 | Non-root SSH `presentstan@195.133.94.48` (ключ `presentstan@gmail.com`, без sudo/docker) + LiteLLM v2 `proxy_admin` (`presentstan@gmail.com`, ключ `presentstan_admin`); учётные данные — `/home/presentstan/ACCESS.txt` (600, presentstan); детали — `docs/access_presentstan.md` |
 
 ## 3. Программное обеспечение и сервисы
 
@@ -60,6 +61,7 @@
 
 ## 4. Документация
 
+- Доступ Игоря (`presentstan`) — non-root SSH + LiteLLM v2 admin (26.12.2026): `docs/access_presentstan.md`.
 - Аудит безопасности ruvds-de: `docs/ruvds_de_security_audit.md`.
 - Повторная кража OpenAI-ключа (27.11.2026, вызовы в обход LiteLLM, отзыв доступов): `docs/openai_key_incident_2026-11-27.md`.
 - Рабочий план усиления безопасности (чек-лист P0/P1/P2): `docs/openai_key_hardening_plan.md`.
@@ -96,3 +98,4 @@
 | 07.12.2026 ~11:55 | агент | root (decision) | **Образ v2 оставлен `rollback-local` по решению оператора; апгрейд не выполняется.** Будущий апгрейд — отдельным окном, с бэкапом/откатом и предварительным согласованием. |
 | 07.12.2026 ~12:30 | агент | root (providers) | **Recraft credential и фикс #1745.** Создан `metapromt_recraft`, привязан к recraftv3/recraftv4_1/recraftv4_1_flash_v2; генерация изображения → 200. Повтор шага 25814: run 7419 finished, file 30074, content item 1050 → awaiting_publication. Создана задача #1752 (тело ответа прокси в ошибке шага). |
 | 10.12.2026 ~14:15 MSK | агент | root (LiteLLM Admin API) | **Добавлена vision-группа `deepseek-v4-flash-vision` (задача #1776).** Причина: распознавание изображений на Platform молча уходило в текстовую модель (OpenRouter 401 + failover), фото кабеля «распознавалось» как гитара. Нативный провайдер `deepseek` вырезает `image_url`, поэтому создан OpenAI-совместимый passthrough (`openai/deepseek-flash` @ `https://api.deepseek.com`, credential `deepseek_metapromt_1`, `supports_vision:true`). Через `POST /model/new` (127.0.0.1:4001), **аддитивно, без рестарта**. Проверено тестовой картинкой: `deepseek-v4-flash-vision` → «A blue triangle…». Детали и правила: `docs/litellm_model_groups.md`. |
+| 26.12.2026 ~17:10 | агент | root (доступ) | **Возобновлён доступ Игоря (`presentstan`) на ruvds-de — без root.** По запросу оператора: создан OS-пользователь `presentstan` (uid 1003, shell `/bin/bash`, ключ `presentstan@gmail.com` в `/home/presentstan/.ssh/authorized_keys`, пароль заблокирован; групп кроме собственной нет; sudo/docker нет) и восстановлен LiteLLM-доступ в v2: пользователь `presentstan@gmail.com` роль `proxy_admin`, виртуальный ключ `presentstan_admin`, пароль для входа в UI (SHA-256). Учётные данные записаны только в `/home/presentstan/ACCESS.txt` (600 presentstan; в чат не печатались). Root-ключ не возвращался; nginx basic-auth не возвращался; админ-API v2 — только localhost (UI через SSH-туннель к 127.0.0.1:4001). Проверено: `sudo -l` — запрещено; в группе docker только root; `/etc/litellm2/secrets/*` и `/srv/litellm/.env` недоступны; `/v2/login` → 200; ключ `presentstan_admin` → `/key/list` 200, `/user/info` `proxy_admin`. Детали: `docs/access_presentstan.md`. |

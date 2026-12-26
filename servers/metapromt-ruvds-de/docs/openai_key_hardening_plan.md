@@ -30,6 +30,11 @@
 не в политике, а в типе учётной записи:** `dgutman` — пользователь ОС (блокировали пароль, shell, группы),
 а `presentstan` на `ruvds-de` OS-пользователя не имеет — у него были только ключ/панель/LiteLLM.
 
+**Обновление 26.12.2026 (решение оператора):** доступ `presentstan` на `ruvds-de` возобновлён
+в ограниченном виде — non-root OS-пользователь (без sudo/docker, root-ключ не возвращён) +
+LiteLLM v2 роль `proxy_admin` (смена ключей и статистика через локальный admin-API/UI).
+Nginx basic-auth не возвращён. Детали и процедура отзыва — `docs/access_presentstan.md`.
+
 ## 2. Уже сделано
 
 - [x] Полностью отозваны доступы (27.11.2026):
@@ -41,6 +46,9 @@
 - [x] Доступы на `metapromt-prod` отзывались 27.11.2026 и **восстановлены 28.11.2026** по запросу
   оператора (SSH-ключи из бэкапов, shell `/bin/bash`, группы `docker/adm/systemd-journal/metapromt-dev`);
   на `ruvds-de` доступ остаётся отозванным.
+- [x] 26.12.2026: доступ `presentstan` на `ruvds-de` возобновлён по решению оператора в ограниченном
+  виде — non-root OS-пользователь `presentstan` (без sudo/docker) + LiteLLM v2 `proxy_admin`;
+  root-ключ и nginx basic-auth не возвращены. Детали: `docs/access_presentstan.md`.
 - [x] Поднят SSH-канал `metapromt-ruvds-de` (проблема: `127.0.0.4` недостижим локально из-за AdGuard
   WFP; переведён на `127.0.0.1:22023`, туннель через алиас `ruvds-de-direct`). `ssh ruvds-de` работает.
 - [x] Зафиксирован разбор инцидента в `openai_key_incident_2026-11-27.md`.
